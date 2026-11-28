@@ -110,6 +110,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .pill.lead,.pill.ok{background:var(--good-bg);color:var(--good)}
 .pill.bad{background:var(--bad-bg);color:var(--bad)}
 .pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.info{background:color-mix(in srgb, var(--accent) 16%, transparent);color:var(--accent)}
 .occ{height:8px;background:var(--sunk);border-radius:99px;overflow:hidden}
 .occ i{display:block;height:100%;border-radius:99px}
 dl.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0}
@@ -368,8 +369,10 @@ const TRASH = () => S.demo ? demoTrash : trash;
 let demoData = null;
 const D = () => S.demo ? demoData : live;
 let sb = null;
-const isOwner = () => S.demo || S.role === "owner";
-const viewAllowed = v => isOwner() ? v !== "mine" : STAFF_VIEWS.includes(v);
+const isOwner = () => S.demo || S.role === "owner";                       // manages the team
+const seesMoney = () => isOwner() || S.role === "manager";                 // owner or manager: profit, all expenses, History
+const ROLE_LABEL = {owner:"Owner", manager:"Manager", staff:"Staff"};
+const viewAllowed = v => seesMoney() ? v !== "mine" && (v !== "team" || isOwner()) : STAFF_VIEWS.includes(v);
 
 /* ---------- periods ---------- */
 function weekStart(d){ return addDays(d, -((dow(d)+6)%7)); }
@@ -799,7 +802,7 @@ function vMine(){
         <td><span class="occupant"><span class="sw ${t.unit === "bottom" || t.unit === "top" ? t.unit : "shared"}"></span>${UNIT_SHORT[t.unit] || "Shared"}</span></td><td class="muted">${esc(t.note || "")}</td>
         <td class="n ${t.type === "income" ? "good" : ""}">${t.type === "income" ? "+" : "−"}${tsh(t.amount)}</td></tr>`).join("")}
     </tbody></table></div>` : `<div class="empty">You haven’t recorded anything in ${esc(periodLabel())}. <button class="btn primary" data-act="new-tx" data-type="expense">+ Expense</button></div>`}
-    <p class="small muted" style="margin:0">The owner sees these together with all other costs in the profit &amp; loss report.</p></div>`;
+    <p class="small muted" style="margin:0">The owner and manager see these together with all other costs in the profit &amp; loss report.</p></div>`;
 }
 function recStatus(ym){
   const ids = new Set(D().transactions.map(t => t.id));
@@ -810,11 +813,11 @@ function recStatus(ym){
 function render(){
   $("#plabel").textContent = periodLabel();
   for (const p of ["day","week","month","year"]) $("#p-" + p).setAttribute("aria-pressed", S.period === p);
-  if (!viewAllowed(S.view)) S.view = isOwner() ? "overview" : "calendar";
+  if (!viewAllowed(S.view)) S.view = seesMoney() ? "overview" : "calendar";
   document.querySelectorAll("#tabs button").forEach(b => { b.hidden = !viewAllowed(b.dataset.view); if (b.dataset.view === S.view) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
-  $("#export-btn").hidden = !isOwner();
+  $("#export-btn").hidden = !seesMoney();
   $("#account").hidden = !S.user || S.demo;
-  $("#who").textContent = S.user ? (S.name || S.user.email) + " · " + (S.role === "owner" ? "Owner" : "Staff") : "";
+  $("#who").textContent = S.user ? (S.name || S.user.email) + " · " + (ROLE_LABEL[S.role] || "Staff") : "";
   let ban = "";
   if (S.demo) ban = `<div class="banner demo"><span><b>Sample data.</b> These are made-up stays and costs so you can see how the system works. Nothing you add here is saved.</span><button class="btn" data-act="demo-off">${S.user ? "Back to our records" : "Back to sign in"}</button></div>`;
   $("#banner").innerHTML = ban;
@@ -903,7 +906,7 @@ function bookingForm(id, preset = {}){
         ${fld("meterEnd","At check-out", inp("meterEnd", v.meterEnd, 'inputmode="decimal" autocomplete="off"'))}
       </div><span class="hint" id="b-usage">Fill in at check-out to see this guest’s usage.</span></fieldset>
     ${fld("notes","Notes",`<textarea id="notes">${esc(v.notes || "")}</textarea>`)}
-    ${sheetActions(!!b && isOwner(), b ? "Save changes" : "Add booking")}
+    ${sheetActions(!!b && seesMoney(), b ? "Save changes" : "Add booking")}
   </form>`);
   renderThumbs();
   updBooking();
@@ -1241,7 +1244,7 @@ document.addEventListener("click", async ev => {
   if (d.rmDoc != null && FS){ const [x] = FS.docs.splice(+d.rmDoc, 1); if (x){ if (FS.added.includes(x)){ FS.added = FS.added.filter(a => a !== x); removeFiles([x], FS.bookingId); } else FS.removed.push(x); } return renderThumbs(); }
   if (d.restore){ const [coll, id] = d.restore.split("|"); el.disabled = true; try { await restoreRow(coll, id); toast("Restored"); } catch (e){ el.disabled = false; toast(errText(e)); } return; }
   if (d.logFilter){ H.filter = d.logFilter; return render(); }
-  if (d.day){ if (!isOwner()) return; S.period = "day"; S.anchor = d.day; S.view = "overview"; render(); window.scrollTo(0,0); return; }
+  if (d.day){ if (!seesMoney()) return; S.period = "day"; S.anchor = d.day; S.view = "overview"; render(); window.scrollTo(0,0); return; }
   if (d.teamUser) return teamUserSheet(d.teamUser);
   if (d.tact) return teamAction(el);
   if (d.newAt){ const [unit, date] = d.newAt.split("|"); return bookingForm(null, {unit, checkIn: date}); }
@@ -1268,7 +1271,7 @@ document.addEventListener("click", async ev => {
     case "delete": {
       if (!el.classList.contains("armed")){ el.classList.add("armed"); el.textContent = "Tap again to delete"; setTimeout(() => { if (el.isConnected){ el.classList.remove("armed"); el.textContent = "Delete"; } }, 4000); return; }
       const f = $("#form"); el.disabled = true;
-      try { await remove(f.dataset.kind, f.dataset.id); closeSheet(true); toast(isOwner() ? "Moved to History → Recently deleted. You can restore it for 30 days." : "Deleted. An owner can restore it for 30 days."); } catch(e){ el.disabled = false; formError(errText(e)); }
+      try { await remove(f.dataset.kind, f.dataset.id); closeSheet(true); toast(seesMoney() ? "Moved to History → Recently deleted. You can restore it for 30 days." : "Deleted. An owner or manager can restore it for 30 days."); } catch(e){ el.disabled = false; formError(errText(e)); }
       return;
     }
   }
@@ -1357,6 +1360,7 @@ function demoTeam(action, p){
   if (!demoTeamList) demoTeamList = [
     {id:"u1", email:"owner@example.com", name:"You (sample owner)", role:"owner", status:"active", lastSignIn:new Date().toISOString()},
     {id:"u2", email:"neema@example.com", name:"Neema (housekeeper)", role:"staff", status:"active", lastSignIn:new Date(Date.now()-3*864e5).toISOString()},
+    {id:"u4", email:"amani@example.com", name:"Amani (manager)", role:"manager", status:"active", lastSignIn:new Date(Date.now()-864e5).toISOString()},
     {id:"u3", email:"baraka@example.com", name:"Baraka (security)", role:"staff", status:"invited", lastSignIn:null}];
   const u = demoTeamList.find(x => x.id === p.userId);
   if (action === "list") return {me:"u1", team: demoTeamList.map(x => ({...x}))};
@@ -1369,11 +1373,14 @@ function demoTeam(action, p){
 }
 async function loadTeam(){
   T.loading = true; T.error = "";
-  try { const r = await callTeam("list"); T.list = r.team.sort((a,b) => (a.role === b.role ? (a.name || a.email).localeCompare(b.name || b.email) : a.role === "owner" ? -1 : 1)); T.me = r.me; }
+  try { const r = await callTeam("list"); T.list = r.team.sort((a,b) => (a.role === b.role ? (a.name || a.email).localeCompare(b.name || b.email) : (RANK[a.role] ?? 9) - (RANK[b.role] ?? 9))); T.me = r.me; }
   catch (e){ T.error = e.message; }
   T.loading = false;
   if (S.view === "team") render();
 }
+const RANK = {owner:0, manager:1, staff:2};
+const rolePill = r => r === "owner" ? '<span class="pill lead">Owner</span>' : r === "manager" ? '<span class="pill info">Manager</span>' : r === "staff" ? '<span class="pill">Staff</span>' : '<span class="pill warn">No role</span>';
+const roleOpts = v => ["staff","manager","owner"].map(r => `<option value="${r}"${v === r ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("");
 const statusPill = s => s === "active" ? '<span class="pill ok">Active</span>' : s === "disabled" ? '<span class="pill bad">Disabled</span>' : s === "removed" ? '<span class="pill bad">Removed</span>' : '<span class="pill warn">Invited</span>';
 const lastSeen = iso => iso ? dLabelY(iso.slice(0,10)) : '<span class="muted">Never</span>';
 function vTeam(){
@@ -1383,11 +1390,12 @@ function vTeam(){
   if (!T.list) return `<div class="card">${head}<div class="empty">Loading the team…</div></div>`;
   const rows = T.list.map(u => `<tr class="click" data-team-user="${esc(u.id)}" tabindex="0">
       <td><b>${esc(u.name || "—")}</b>${u.id === T.me ? ' <span class="pill">You</span>' : ""}<div class="small muted">${esc(u.email || "")}</div></td>
-      <td>${u.role === "owner" ? '<span class="pill lead">Owner</span>' : u.role === "staff" ? '<span class="pill">Staff</span>' : '<span class="pill warn">No role</span>'}</td>
+      <td>${rolePill(u.role)}</td>
       <td>${statusPill(u.status)}</td><td>${lastSeen(u.lastSignIn)}</td><td class="n"><span class="btn sm">Manage</span></td></tr>`).join("");
   return `<div class="card">${head}
     <div class="tbl-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Last signed in</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <dl class="kv small" style="grid-template-columns:auto 1fr;max-width:70ch"><dt><span class="pill lead">Owner</span></dt><dd style="text-align:left">Sees everything: overview, profit &amp; loss, all expenses, recurring costs, Excel export, and this Team page.</dd>
+    <dt><span class="pill info">Manager</span></dt><dd style="text-align:left">Same as an owner (profit &amp; loss, all expenses, recurring costs, export, delete and restore, History) but no Team page: can’t add people, change roles or reset passwords.</dd>
     <dt><span class="pill">Staff</span></dt><dd style="text-align:left">Calendar and bookings (with guest IDs and meter readings), and their own expenses. Can’t see profits or other people’s expenses.</dd></dl></div>`;
 }
 const genPassword = () => { const c = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"; const a = new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a, n => c[n % c.length]).join(""); };
@@ -1397,7 +1405,7 @@ function teamAddSheet(){
     <div class="fgrid">
       ${fld("ta-name","Name", inp("ta-name", "", 'autocomplete="off" placeholder="e.g. Neema" required'))}
       ${fld("ta-email","Email", inp("ta-email", "", 'type="email" autocomplete="off" required'))}
-      ${fld("ta-role","Role",`<select id="ta-role"><option value="staff" selected>Staff</option><option value="owner">Owner</option></select>`)}
+      ${fld("ta-role","Role",`<select id="ta-role">${roleOpts("staff")}</select>`)}
     </div>
     <fieldset><legend>How they get in</legend>
       <label class="row"><input type="radio" name="ta-how" id="ta-how-invite" value="invite" checked> Email them an invitation. They choose their own password.</label>
@@ -1415,7 +1423,7 @@ function teamUserSheet(id){
     <div><span class="eyebrow">Team member</span><h2>${esc(u.name || u.email)}</h2><span class="small muted">${esc(u.email || "")} · ${statusPill(u.status)}</span></div>
     <fieldset><legend>Details</legend><div class="fgrid">
       ${fld("tu-name","Name", inp("tu-name", u.name, 'autocomplete="off"'))}
-      ${fld("tu-role","Role",`<select id="tu-role"${self ? " disabled" : ""}><option value="staff"${u.role === "staff" ? " selected" : ""}>Staff</option><option value="owner"${u.role === "owner" ? " selected" : ""}>Owner</option></select>`, self ? "You can’t change your own role." : "")}
+      ${fld("tu-role","Role",`<select id="tu-role"${self ? " disabled" : ""}>${roleOpts(u.role)}</select>`, self ? "You can’t change your own role." : "")}
     </div><div><button type="submit" class="btn primary sm">Save details</button></div></fieldset>
     <fieldset><legend>Password</legend>
       <div><button type="button" class="btn sm" data-tact="reset-email">Email them a reset link</button></div>

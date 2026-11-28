@@ -6,6 +6,8 @@
 --   staff  sees the calendar and all bookings, adds and edits bookings (with guest IDs and meter readings),
 --          and records expenses. Staff only see the expenses they entered themselves, never the full P&L.
 -- Everyone who signs up starts as staff. Promote owners with the query at the bottom.
+-- A third role, manager (everything an owner sees, but no team management), is added by
+-- migrations/20261128120000_manager_role.sql; run the files in migrations/ after this one.
 
 -- ---------- people ----------
 create table public.profiles (

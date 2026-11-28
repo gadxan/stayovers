@@ -1,8 +1,9 @@
 // Stayover Mikocheni — team management (Supabase Edge Function "team-admin").
 //
-// Lets an OWNER list the team, add people, change roles, reset passwords,
-// disable or remove access. Changing logins needs Supabase's secret key, which must
-// never reach the browser, so it lives here on the server.
+// Lets an OWNER list the team, add people, change roles (owner, manager, staff),
+// reset passwords, disable or remove access. Managers see the money but can't use this.
+// Changing logins needs Supabase's secret key, which must never reach the browser,
+// so it lives here on the server.
 //
 // Security:
 //  - Deployed with verify_jwt = false (required for the new sb_ keys); the caller's
@@ -34,7 +35,7 @@ function secretKey(): string {
   return legacy;
 }
 
-const ROLES = ["owner", "staff"];
+const ROLES = ["owner", "manager", "staff"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FOREVER = "876000h"; // ~100 years: how Supabase expresses "disabled"
 
@@ -124,7 +125,7 @@ Deno.serve(async (req) => {
         const role = String(body.role || "staff");
         const password = typeof body.password === "string" ? body.password : "";
         if (!EMAIL.test(email)) return fail("Enter a valid email address.");
-        if (!ROLES.includes(role)) return fail("Pick Owner or Staff.");
+        if (!ROLES.includes(role)) return fail("Pick Owner, Manager or Staff.");
         let id: string;
         if (password) {
           if (password.length < 8) return fail("The password needs at least 8 characters.");
@@ -145,8 +146,8 @@ Deno.serve(async (req) => {
 
       case "setRole": {
         const role = String(body.role || "");
-        if (!ROLES.includes(role)) return fail("Pick Owner or Staff.");
-        if (role === "staff") { const g = await guardTarget("make staff"); if (g) return fail(g); }
+        if (!ROLES.includes(role)) return fail("Pick Owner, Manager or Staff.");
+        if (role !== "owner") { const g = await guardTarget("demote"); if (g) return fail(g); }
         else if (!userId) return fail("Choose a person.");
         await setProfile(userId, { role });
         await log("role", userId, { email: await emailOf(userId), detail: `Role changed to ${role}` });
