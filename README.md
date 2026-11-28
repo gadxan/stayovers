@@ -6,7 +6,7 @@ Income and operations tracker for two short-stay units (Bottom and Top) in Mikoc
 - Occupancy calendar
 - Profit & loss by unit, with daily, weekly, monthly and yearly reports
 - Electricity: tokens bought, price per kWh, usage per guest
-- Recurring and one-off expenses
+- Recurring and one-off expenses, including payments that cover several months (e.g. rent paid every 4 months), which reports spread evenly across those months
 - Export to Excel
 - Owner and staff roles, enforced in the database
 - Team page for owners: add people, change roles, reset passwords, disable or remove access (server function in `supabase/functions/team-admin`)

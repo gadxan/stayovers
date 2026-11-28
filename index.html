@@ -197,6 +197,7 @@ legend{font-weight:600;font-size:13px;padding:0 6px}
 .hint{font-size:12.5px;color:var(--muted)}
 .calc{background:var(--sunk);border-radius:8px;padding:9px 12px;font-size:13px}
 .warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:9px 12px;font-size:13px}
+.infobox{background:var(--bg-2, rgba(127,127,127,.1));border-radius:8px;padding:9px 12px;font-size:13px}
 .errbox{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:9px 12px;font-size:13px}
 .sheet-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding-top:4px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:60;font-weight:600;max-width:calc(100% - 32px)}
@@ -407,6 +408,23 @@ function subRanges(r, kind){
 }
 
 /* ---------- calculations ---------- */
+/* An expense paid once that covers several months (e.g. rent paid every 4 months).
+   Reports count an equal share in each month it covers; within a month the share is spread by day. */
+const spanMonths = t => t.type === "income" || t.category === "electricity" ? 1 : Math.min(24, Math.max(1, Math.round(+t.months || 1)));
+const spanFrom = t => /^\d{4}-\d{2}$/.test(t.fromMonth || "") ? t.fromMonth : (t.date || "").slice(0,7);
+const spanLabel = t => { const a = spanFrom(t), b = addMonths(a, spanMonths(t) - 1); return a === b ? ymLabel(a) : ymLabel(a) + " – " + ymLabel(b); };
+function spreadIn(t, r){
+  const n = spanMonths(t), per = (+t.amount || 0) / n;
+  let s = 0;
+  for (let i = 0, m = spanFrom(t); i < n; i++, m = addMonths(m,1)){
+    const ms = m + "-01", me = addMonths(m,1) + "-01";
+    const a = r.start > ms ? r.start : ms, b = r.end < me ? r.end : me;
+    if (a < b) s += per * daysBetween(a, b) / daysBetween(ms, me);
+  }
+  return s;
+}
+/* multi-month payments made outside range r that still count towards it */
+const spreadFromElsewhere = r => D().transactions.filter(t => spanMonths(t) > 1 && !inR(t.date, r) && spreadIn(t, r) > 0.5);
 function blank(){ return {inc:{}, exp:{}, nights:0, stays:0, stayNights:0, checkouts:0}; }
 function calc(r, days){
   const d = D();
@@ -422,11 +440,12 @@ function calc(r, days){
     }
   }
   for (const t of d.transactions){
-    if (!inR(t.date, r)) continue;
+    const amt = spanMonths(t) > 1 ? spreadIn(t, r) : inR(t.date, r) ? (+t.amount || 0) : 0;
+    if (!amt) continue;
     const k = u[t.unit] ? t.unit : "shared";
     const box = t.type === "income" ? u[k].inc : u[k].exp;
     const c = t.category || "other";
-    box[c] = (box[c] || 0) + (+t.amount || 0);
+    box[c] = (box[c] || 0) + amt;
   }
   for (const k in u){ u[k].income = sum(u[k].inc); u[k].expense = sum(u[k].exp); u[k].net = u[k].income - u[k].expense; }
   days = days || daysBetween(r.start, r.end);
@@ -707,7 +726,8 @@ function vMoney(){
       <tr class="grand"><td>Net profit</td>${cols.map(x => `<td class="n ${u[x].net < 0 ? "bad" : ""}">${signed(u[x].net)}</td>`).join("")}<td class="n ${c.total.net < 0 ? "bad" : "good"}">${signed(c.total.net)}</td></tr>
       <tr><td class="muted">After splitting shared 50/50</td><td class="n ${u.bottom.netAfter < 0 ? "bad" : "good"}">${signed(u.bottom.netAfter)}</td><td class="n ${u.top.netAfter < 0 ? "bad" : "good"}">${signed(u.top.netAfter)}</td><td></td><td></td></tr>
     </tbody></table></div>
-    <p class="small muted" style="margin:0">“Bookings” and “Commission &amp; platform fees” come from the bookings list. Everything else comes from the entries below.</p></div>`;
+    <p class="small muted" style="margin:0">“Bookings” and “Commission &amp; platform fees” come from the bookings list. Everything else comes from the entries below. Payments that cover several months count an equal share in each month.</p>
+    ${(() => { const el = spreadFromElsewhere(r); return el.length ? `<p class="small muted" style="margin:0">Also includes shares of payments made in other periods: ${el.map(t => `${esc(catLabel(t))} ${tsh(spreadIn(t, r))} (from ${tsh(t.amount)} paid ${dLabel(t.date)} ${t.date.slice(0,4)}, covering ${esc(spanLabel(t))})`).join("; ")}.</p>` : ""; })()}</div>`;
   const ym = S.anchor.slice(0,7), rs = recStatus(ym), pending = rs.filter(x => !x.posted);
   const rec = `<div class="card"><div class="spread"><div><h3>Recurring costs for ${ymLabel(ym)}</h3><span class="small muted">${rs.length ? `${rs.length - pending.length} of ${rs.length} entered` : "No recurring costs set up yet"}</span></div>
     <div class="row">${S.canWrite && pending.length ? `<button class="btn primary" data-act="post-rec">Enter ${pending.length} for ${MONTHS[+ym.slice(5)-1]} · ${tsh(pending.reduce((a,x) => a + (+x.r.amount || 0), 0))}</button>` : ""}<button class="btn ghost" data-go="recurring">Manage →</button></div></div>
@@ -718,7 +738,7 @@ function vMoney(){
     ${S.canWrite ? '<button class="btn sm" data-act="new-tx" data-type="expense" data-cat="other">+ Other expense</button>' : ""}</div></div>
     ${entries.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Unit</th><th>Note</th><th class="n">Amount</th></tr></thead><tbody>
       ${entries.map(t => `<tr class="click" data-edit-tx="${esc(t.id)}" tabindex="0"><td>${dLabel(t.date)}</td>
-        <td>${esc(catLabel(t))}${t.recurringId ? ' <span class="pill">Recurring</span>' : ""}${t.category === "electricity" && +t.kwh ? `<div class="small muted">${nf1.format(t.kwh)} kWh</div>` : ""}</td>
+        <td>${esc(catLabel(t))}${t.recurringId ? ' <span class="pill">Recurring</span>' : ""}${spanMonths(t) > 1 ? ` <span class="pill">${spanMonths(t)} months</span><div class="small muted">${tsh(t.amount/spanMonths(t))}/month · ${esc(spanLabel(t))}</div>` : ""}${t.category === "electricity" && +t.kwh ? `<div class="small muted">${nf1.format(t.kwh)} kWh</div>` : ""}</td>
         <td><span class="occupant"><span class="sw ${t.unit === "bottom" || t.unit === "top" ? t.unit : "shared"}"></span>${UNIT_SHORT[t.unit] || "Shared"}</span></td>
         <td class="muted">${esc(t.note || "")}</td>
         <td class="n ${t.type === "income" ? "good" : ""}">${t.type === "income" ? "+" : "−"}${tsh(t.amount)}</td></tr>`).join("")}
@@ -958,6 +978,11 @@ function txForm(id, preset = {}){
       ${fld("date","Date", inp("date", v.date, 'type="date" required'))}
       ${fld("tamount","Amount (TSh)", money("tamount", v.amount))}
     </div>
+    <div id="span-wrap" class="fgrid" ${v.type === "income" || v.category === "electricity" ? "hidden" : ""}>
+      ${fld("months","Covers how many months?", inp("months", v.months || 1, 'type="number" min="1" max="24" step="1" inputmode="numeric"'), "1 for a normal expense. For rent paid every 4 months, enter 4.")}
+      ${fld("fromMonth","First month it covers", inp("fromMonth", v.fromMonth || (v.date || today).slice(0,7), 'type="month"'))}
+    </div>
+    <div id="span-hint"></div>
     <div id="kwh-wrap" ${v.category === "electricity" && v.type !== "income" ? "" : "hidden"}>${fld("kwh","kWh on the token", inp("kwh", v.kwh, 'inputmode="decimal" autocomplete="off"'), "From the TANESCO token SMS or receipt. Used to work out the price per kWh.")}</div>
     ${fld("note",'<span id="note-label">Note</span>', inp("note", v.note, 'autocomplete="off" placeholder="e.g. New bedsheets for Top unit"'))}
     <div id="tx-hint"></div>
@@ -969,6 +994,12 @@ function updTx(){
   const f = $("#form"); if (!f || f.dataset.kind !== "transactions") return;
   const cat = $("#category").value, ty = $("#type").value;
   $("#kwh-wrap").hidden = !(ty === "expense" && cat === "electricity");
+  const spanOK = ty === "expense" && cat !== "electricity";
+  $("#span-wrap").hidden = !spanOK;
+  $("#fromMonth").closest(".fld").hidden = !(spanOK && Math.round(+$("#months").value) > 1);
+  const n = Math.min(24, Math.max(1, Math.round(+$("#months").value || 1))), amt = num($("#tamount").value) || 0;
+  $("#span-hint").innerHTML = spanOK && n > 1
+    ? `<div class="infobox small">Reports count ${amt ? tsh(amt/n) : "an equal share"} a month for ${n} months: ${esc(spanLabel({type:"expense", category:cat, months:n, fromMonth:$("#fromMonth").value, date:$("#date").value}))}. The full amount still shows as paid on its date in the entries list.</div>` : "";
   $("#note-label").textContent = cat === "other" ? "What was it for? (required)" : "Note";
   $("#tx-hint").innerHTML = ty === "income" && cat === "stay" ? '<div class="warnbox">Guest stays are best entered under Bookings, so nights, source, ID and electricity are tracked too.</div>' : "";
 }
@@ -1015,6 +1046,14 @@ async function submitForm(f){
   } else if (kind === "transactions"){
     data = {type: val("type"), category: val("category"), unit: val("tunit"), date: val("date"), amount: num(val("tamount")), note: val("note")};
     if (data.type === "expense" && data.category === "electricity") data.kwh = num(val("kwh"));
+    else if (data.type === "expense"){
+      const n = Math.round(num(val("months")) || 1);
+      if (n < 1 || n > 24) return formError("“Covers how many months” must be between 1 and 24.");
+      if (n > 1){
+        data.months = n;
+        data.fromMonth = /^\d{4}-\d{2}$/.test(val("fromMonth")) ? val("fromMonth") : (val("date") || "").slice(0,7);
+      }
+    }
     const old = D().transactions.find(x => x.id === id); if (old?.recurringId) data.recurringId = old.recurringId;
     if (!isDate(data.date)) return formError("Pick a date.");
     if (!(data.amount > 0)) return formError("Enter an amount above zero.");
@@ -1150,9 +1189,12 @@ function buildWorkbook(X){
     ID_TYPES[b.idType] || "", b.idNumber || "", (b.idDocs || []).length, b.meterStart ?? "", b.meterTopup ?? "", b.meterEnd ?? "", usageOf(b) ?? "", b.notes || ""]);
   X.utils.book_append_sheet(wb, sheet(bk, [12,12,7,12,20,14,18,7,14,16,16,12,16,16,8,12,8,12,10,30]), "Bookings");
   // Entries
-  const en = [["Date", "Type", "Category", "Unit", "Amount (TSh)", "kWh", "Recurring", "Note"]];
-  for (const t of entriesInRange(r)) en.push([t.date, t.type === "income" ? "Money in" : "Expense", catLabel(t), UNIT_SHORT[t.unit] || "Shared", +t.amount || 0, t.kwh ?? "", t.recurringId ? "Yes" : "", t.note || ""]);
-  X.utils.book_append_sheet(wb, sheet(en, [12,10,26,10,14,8,10,36]), "Money in & out");
+  const en = [["Date", "Type", "Category", "Unit", "Amount paid (TSh)", "Months covered", "Covers", "Counted in this period (TSh)", "kWh", "Recurring", "Note"]];
+  const enRows = entriesInRange(r).concat(spreadFromElsewhere(r)).sort((a,b) => (a.date || "").localeCompare(b.date || ""));
+  for (const t of enRows){ const n = spanMonths(t), paidHere = inR(t.date, r);
+    en.push([paidHere ? t.date : t.date + " (earlier/later period)", t.type === "income" ? "Money in" : "Expense", catLabel(t), UNIT_SHORT[t.unit] || "Shared", paidHere ? +t.amount || 0 : 0,
+      n > 1 ? n : "", n > 1 ? spanLabel(t) : "", Math.round(n > 1 ? spreadIn(t, r) : +t.amount || 0), t.kwh ?? "", t.recurringId ? "Yes" : "", t.note || ""]); }
+  X.utils.book_append_sheet(wb, sheet(en, [24,10,26,10,16,9,22,18,8,10,36]), "Money in & out");
   // Electricity
   const e = elec(r);
   const el = [["Average price per kWh (TSh)", e.price || ""], [], ["Guest", "Unit", "Check-in", "Check-out", "Nights", "kWh used", "kWh per night", "Est. cost (TSh)"]];
@@ -1243,7 +1285,7 @@ document.addEventListener("submit", ev => {
   if (ev.target.id === "team-edit-form") return submitTeamEdit(ev.target);
   submitForm(ev.target);
 });
-document.addEventListener("input", ev => { if (ev.target.closest("#form")) updBooking(); });
+document.addEventListener("input", ev => { if (ev.target.closest("#form")){ updBooking(); updTx(); } });
 document.addEventListener("change", ev => {
   const id = ev.target.id;
   if (id === "f-unit"){ S.filt.unit = ev.target.value; return render(); }
