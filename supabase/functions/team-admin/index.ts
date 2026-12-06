@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
   };
   const emailOf = async (id: string) => (await admin.auth.admin.getUserById(id)).data?.user?.email || "";
   const setProfile = async (id: string, patch: Record<string, unknown>) => {
-    // the sign-up trigger normally creates the profile; make sure it exists either way
+    // profiles are created only here (the automatic sign-up trigger was removed 6 Dec 2026)
     const { error } = await admin.from("profiles").upsert({ id, ...patch }, { onConflict: "id" });
     if (error) throw error;
   };

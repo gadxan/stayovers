@@ -5,7 +5,9 @@
 --   owner  sees and changes everything: profit & loss, all expenses, recurring costs, deleting bookings.
 --   staff  sees the calendar and all bookings, adds and edits bookings (with guest IDs and meter readings),
 --          and records expenses. Staff only see the expenses they entered themselves, never the full P&L.
--- Everyone who signs up starts as staff. Promote owners with the query at the bottom.
+-- New logins get no profile (and see nothing) until the owner adds them on the Team page;
+-- the automatic "staff on sign-up" trigger below is removed by migrations/20261206120000_no_auto_staff.sql.
+-- Promote the first owner with the query at the bottom.
 -- A third role, manager (everything an owner sees, but no team management), is added by
 -- migrations/20261128120000_manager_role.sql; run the files in migrations/ after this one.
 
