@@ -1298,7 +1298,16 @@ document.addEventListener("change", ev => {
   if (ev.target.name === "ta-how"){ $("#ta-pw-wrap").hidden = !$("#ta-how-pw").checked; if ($("#ta-how-pw").checked && !$("#ta-pw").value) $("#ta-pw").value = genPassword(); return; }
   if (ev.target.closest("#form")) updBooking();
 });
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== S.view){ S.view = h; render(); } });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== S.view){ S.view = h; render(); } openFromLink(); });
+// Shortcut links (used by the phone widget): #add=booking, #add=expense, #add=income, #add=luku
+// open that form once the records have loaded. Signed-out visitors sign in first; the link waits.
+function openFromLink(){
+  const m = /^#add=(booking|expense|income|luku)$/.exec(location.hash);
+  if (!m || !(S.loaded || S.demo) || !S.canWrite) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (m[1] === "booking") bookingForm();
+  else txForm(null, m[1] === "income" ? {type: "income"} : m[1] === "luku" ? {type: "expense", cat: "electricity"} : {type: "expense"});
+}
 
 /* ---------- sample data (in memory only) ---------- */
 function makeDemo(){
@@ -1602,7 +1611,7 @@ async function start(user){
     S.demo = false; S.loaded = false;
     showApp(); render();
     await Promise.all(COLLS.map(t => fetchAll(t).then(rows => setRows(t, rows)).catch(e => console.warn("load " + t, e))));
-    S.loaded = true; render();
+    S.loaded = true; render(); openFromLink();
     let pending = {};
     channel = sb.channel("stayover-live");
     for (const t of COLLS) channel.on("postgres_changes", {event:"*", schema:"public", table:t}, () => { clearTimeout(pending[t]); pending[t] = setTimeout(() => refresh(t), 400); });
