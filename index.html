@@ -150,24 +150,84 @@ svg.chart .grid{stroke:var(--line);stroke-width:1}
 .filters{display:flex;flex-wrap:wrap;gap:8px}
 .filters select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 
-/* calendar */
-.cal-wrap{overflow-x:auto;margin:0 -18px;padding:0 18px}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(44px,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);min-width:320px}
-.cal .wd{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--sunk)}
-.cal-day{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0 6px;min-height:84px;display:flex;flex-direction:column;gap:3px;min-width:0}
-.cal-day.out{background:var(--sunk)}
-.cal-day.out .dn{opacity:.5}
-.cal-day .dn{font-size:12px;font-weight:600;padding:0 6px;font-variant-numeric:tabular-nums}
-.cal-day.today .dn span{background:var(--accent);color:var(--on-accent);border-radius:99px;padding:1px 7px}
-.lane{height:22px;border:0;padding:0 5px;font-size:11px;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;display:block;width:100%;background:transparent;border-radius:0}
-.lane.empty:hover{background:var(--sunk);outline:1px dashed var(--line);outline-offset:-1px}
-.lane.bottom{background:var(--bottom);color:var(--on-unit)}
-.lane.top{background:var(--top);color:var(--on-unit)}
-.lane.s{margin-left:5px;width:calc(100% - 5px);border-top-left-radius:6px;border-bottom-left-radius:6px}
-.lane.e{margin-right:5px;width:calc(100% - 5px);border-top-right-radius:6px;border-bottom-right-radius:6px}
-.lane.s.e{width:calc(100% - 10px)}
-.lane.empty{cursor:pointer}
-.lane.empty:disabled{cursor:default;background:transparent;outline:0}
+/* calendar: planner look (month grid + day panel) */
+.ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico.xs{width:14px;height:14px}
+.pl-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.pl-title{display:flex;align-items:center;gap:12px}
+.pl-badge{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--accent);color:var(--on-accent);flex:none}
+.pl-badge .ico{width:20px;height:20px}
+.pl-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pl-btn{height:36px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 12px;font-weight:600;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s}
+.pl-btn:hover{background:var(--sunk)}
+.pl-btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.pl-btn.primary:hover{background:var(--accent);filter:brightness(1.08)}
+.pl-seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.pl-seg button{width:36px;height:34px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;transition:background .15s}
+.pl-seg button+button{border-left:1px solid var(--line)}
+.pl-seg button:hover{background:var(--sunk)}
+.pl-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pl-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600;cursor:pointer;transition:opacity .15s,background .15s}
+.pl-chip[aria-pressed="false"]{border-style:dashed;background:transparent;color:var(--muted);opacity:.65}
+.pl-chip .dot{width:8px;height:8px;border-radius:50%}
+.pl-chip .muted{font-weight:500}
+.dot.bottom{background:var(--bottom)} .dot.top{background:var(--top)} .dot.out{background:var(--muted)}
+.planner{display:grid;gap:20px;align-items:start}
+@media (min-width:980px){.planner{grid-template-columns:minmax(0,1fr) 360px}}
+.pl-month{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.pl-mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.pl-wd{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line);text-align:center;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pl-wd div{padding:8px 0}
+.pl-wd .s{display:none}
+.pl-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.pl-cell{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
+.pl-cell:nth-child(7n){border-right:0}
+.pl-cell.last{border-bottom:0}
+.pl-day{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;height:96px;padding:8px;border:0;background:transparent;text-align:left;cursor:pointer;transition:background .15s;position:relative}
+.pl-day:hover{background:color-mix(in srgb, var(--sunk) 70%, transparent)}
+.pl-day.out{background:color-mix(in srgb, var(--sunk) 45%, transparent);color:color-mix(in srgb, var(--muted) 70%, transparent)}
+.pl-day[aria-selected="true"]{background:var(--sunk)}
+.pl-day:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;z-index:1}
+.pl-n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;flex:none}
+.pl-day.today .pl-n{background:var(--accent);color:var(--on-accent)}
+.pl-day[aria-selected="true"]:not(.today) .pl-n{box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent)}
+.pl-pills{display:flex;flex-direction:column;gap:2px;width:100%;min-width:0}
+.pl-pill{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:5px;padding:2px 6px;font-size:10.5px;font-weight:600;line-height:1.35}
+.pl-pill.bottom{background:color-mix(in srgb, var(--bottom) 15%, transparent);color:color-mix(in srgb, var(--bottom) 75%, var(--ink))}
+.pl-pill.top{background:color-mix(in srgb, var(--top) 17%, transparent);color:color-mix(in srgb, var(--top) 70%, var(--ink))}
+.pl-pill.in{box-shadow:inset 3px 0 0 currentColor}
+.pl-more{font-size:10.5px;color:var(--muted);padding:0 4px}
+.pl-dots{display:none;gap:3px}
+.pl-dots i{width:6px;height:6px;border-radius:50%}
+.pl-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px;min-height:320px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.pl-ph{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.pl-count{background:var(--sunk);color:var(--muted);border-radius:999px;padding:2px 9px;font-size:12px;font-variant-numeric:tabular-nums}
+.pl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;animation:plIn .2s ease-out}
+@keyframes plIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pl-list{animation:none}.pl-bar i{transition:none}}
+.pl-card{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:14px}
+.pl-card.free{border-style:dashed;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pl-tag{display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:2px 7px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.pl-tag.bottom{background:color-mix(in srgb, var(--bottom) 15%, transparent);color:color-mix(in srgb, var(--bottom) 75%, var(--ink))}
+.pl-tag.top{background:color-mix(in srgb, var(--top) 17%, transparent);color:color-mix(in srgb, var(--top) 70%, var(--ink))}
+.pl-tag.in{background:var(--good-bg);color:var(--good)} .pl-tag.outk{background:var(--warn-bg);color:var(--warn)} .pl-tag.stay{background:var(--sunk);color:var(--muted)}
+.pl-card h4{margin:8px 0 0;font-size:14.5px;font-weight:600;line-height:1.3}
+.pl-dl{margin:8px 0 0;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.pl-dl div{display:flex;align-items:center;gap:6px;min-width:0}
+.pl-dl dt{display:flex}.pl-dl dd{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-bar{margin-top:10px;height:6px;border-radius:99px;background:var(--sunk);overflow:hidden}
+.pl-bar i{display:block;height:100%;border-radius:99px;transition:width .5s}
+.pl-bar i.bottom{background:var(--bottom)} .pl-bar i.top{background:var(--top)}
+.pl-foot{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pl-foot b{font-variant-numeric:tabular-nums;font-size:14px}
+.pl-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px dashed var(--line);border-radius:12px;padding:24px;gap:4px}
+@media (max-width:640px){
+  .pl-day{height:58px;padding:6px;gap:3px}
+  .pl-pills{display:none}.pl-dots{display:flex}
+  .pl-wd .l{display:none}.pl-wd .s{display:inline}
+  .pl-mhead .hint{display:none}
+  .pl-panel{padding:16px}
+}
 
 /* ID attachments */
 .thumbs{display:flex;flex-wrap:wrap;gap:8px}
@@ -361,7 +421,7 @@ const assetUrl = d => d.url || (urlCache[d.path] && urlCache[d.path].u) || "";
 
 /* ---------- state ---------- */
 const S = { view:"overview", period:"month", anchor: today, demo:false, loaded:false, canWrite:true, user:null, role:null, name:"",
-  filt:{unit:"all", source:"all"}, txFilt:"all", needPw:false };
+  filt:{unit:"all", source:"all"}, txFilt:"all", needPw:false, calSel:null, calHide:{bottom:false, top:false} };
 const live = { bookings:[], transactions:[], recurring:[] };
 const trash = { bookings:[], transactions:[], recurring:[] };      // Recently deleted (30 days)
 let demoTrash = { bookings:[], transactions:[], recurring:[] };
@@ -663,26 +723,96 @@ function vOverview(){
     `<p class="small muted" style="margin:0">Stay income counts on the day the guest checks in. Nights are counted on the dates they fall on. Costs marked “Shared” are split 50/50 between the two units.</p>`;
 }
 
+/* Calendar: month grid of check-ins, stays and check-outs, with a panel for the selected day. */
+const ICO = {
+  cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
+  left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>', plus:'<path d="M5 12h14M12 5v14"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  login:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  tag:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/>',
+};
+const ico = (k, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
+const WD_LONG = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MONTHS_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const longDate = d => +d.slice(8) + " " + MONTHS_LONG[+d.slice(5,7)-1] + " " + d.slice(0,4);
+const calUnits = () => ["bottom","top"].filter(k => !S.calHide[k]);
+const first1 = n => (n || "Guest").trim().split(/\s+/)[0];
+function dayEvents(d){   // what happens on a day, per visible unit
+  const ev = [];
+  for (const k of calUnits()){
+    const out = D().bookings.find(b => b.unit === k && b.checkOut === d && isDate(b.checkIn));
+    const occ = occupant(k, d);
+    if (out) ev.push({kind:"out", unit:k, b:out});
+    if (occ) ev.push({kind: occ.checkIn === d ? "in" : "stay", unit:k, b:occ});
+    else ev.push({kind:"free", unit:k});
+  }
+  const order = {out:0, in:1, stay:2, free:3};
+  return ev.sort((a,b) => order[a.kind] - order[b.kind]);
+}
+function calCard(e, d){
+  if (e.kind === "free") return `<li class="pl-card free"><div><span class="pl-tag ${e.unit}">${UNITS[e.unit]}</span><div class="small muted" style="margin-top:6px">Free tonight</div></div>${S.canWrite ? `<button type="button" class="pl-btn" data-new-at="${e.unit}|${d}">${ico("plus","xs")} Book</button>` : ""}</li>`;
+  const b = e.b, n = nightsOf(b), night = Math.min(n, daysBetween(b.checkIn, d) + 1);
+  const share = e.kind === "out" ? 100 : n ? Math.round(night / n * 100) : 0;
+  const tag = e.kind === "in" ? `<span class="pl-tag in">${ico("login","xs")} Check-in</span>` : e.kind === "out" ? `<span class="pl-tag outk">${ico("logout","xs")} Check-out</span>` : `<span class="pl-tag stay">Night ${night} of ${n}</span>`;
+  const row = (k, label, v) => v ? `<div><dt>${ico(k,"xs")}<span class="sr">${label}</span></dt><dd>${v}</dd></div>` : "";
+  return `<li class="pl-card"><div class="row" style="gap:6px"><span class="pl-tag ${e.unit}">${UNIT_SHORT[e.unit]}</span>${tag}</div>
+    <h4>${esc(b.guest || "Guest")}</h4>
+    <dl class="pl-dl">${row("clock","Stay", `${dLabel(b.checkIn)} → ${dLabel(b.checkOut)} · ${n} ${n === 1 ? "night" : "nights"}`)}${row("users","Guests", +b.guests ? b.guests + (+b.guests === 1 ? " guest" : " guests") : "")}${row("phone","Phone", esc(b.phone || ""))}${row("tag","Source", esc((SOURCES[b.source] || "Other") + (b.agent ? " · " + b.agent : "")))}</dl>
+    <div class="pl-bar" aria-hidden="true"><i class="${e.unit}" style="width:${share}%"></i></div>
+    <div class="pl-foot"><b>${+b.amount ? tsh(b.amount) : '<span class="muted">Not paid yet</span>'}</b><button type="button" class="pl-btn" data-edit-booking="${esc(b.id)}">Open stay</button></div></li>`;
+}
 function vCalendar(){
   const ym = S.anchor.slice(0,7), first = ym + "-01", last = ym + "-" + pad(dim(ym));
   const start = weekStart(first), endW = addDays(weekStart(last), 7);
-  const mr = {start:first, end:addMonths(ym,1) + "-01"}, c = calc(mr);
-  let cells = "";
-  for (let d = start; d < endW; d = addDays(d,1)){
-    const out = d.slice(0,7) !== ym, isMon = dow(d) === 1;
-    const lane = k => {
-      const b = occupant(k, d);
-      if (!b) return `<button type="button" class="lane empty" data-new-at="${k}|${d}" aria-label="Add ${UNITS[k]} booking on ${dLabel(d)}"${S.canWrite ? "" : " disabled"}></button>`;
-      const s = b.checkIn === d, e = addDays(d,1) === b.checkOut;
-      const name = (b.guest || "Guest").split(" ")[0];
-      return `<button type="button" class="lane ${k}${s ? " s" : ""}${e ? " e" : ""}" data-edit-booking="${esc(b.id)}" title="${esc(b.guest || "Guest")} · ${UNITS[k]} · ${dLabel(b.checkIn)} → ${dLabel(b.checkOut)}">${s || isMon ? esc(name) : '<span class="sr">' + esc(name) + "</span>"}</button>`;
-    };
-    cells += `<div class="cal-day${out ? " out" : ""}${d === today ? " today" : ""}"><div class="dn"><span>${+d.slice(8)}</span></div>${lane("bottom")}${lane("top")}</div>`;
+  if (!S.calSel || S.calSel < start || S.calSel >= endW) S.calSel = today.slice(0,7) === ym ? today : first;
+  const sel = S.calSel, mr = {start:first, end:addMonths(ym,1) + "-01"}, c = calc(mr), units = calUnits();
+  const inMonth = b => b.checkIn >= mr.start && b.checkIn < mr.end && units.includes(b.unit);
+  const ins = D().bookings.filter(b => isDate(b.checkIn) && inMonth(b)).length;
+  const total = daysBetween(start, endW);
+  let cells = "", i = 0;
+  for (let d = start; d < endW; d = addDays(d,1), i++){
+    const ev = dayEvents(d).filter(e => e.kind !== "free"), out = d.slice(0,7) !== ym;
+    const busy = ev.map(e => `${e.kind === "in" ? "check-in" : e.kind === "out" ? "check-out" : "staying"} ${first1(e.b.guest)}, ${UNIT_SHORT[e.unit]}`);
+    const pills = ev.slice(0, ev.length > 3 ? 2 : 3).map(e => `<span class="pl-pill ${e.unit}${e.kind === "in" ? " in" : ""}">${e.kind === "out" ? "Out · " : e.kind === "in" ? "In · " : ""}${esc(first1(e.b.guest))}</span>`).join("");
+    cells += `<div class="pl-cell${i >= total - 7 ? " last" : ""}" role="gridcell"><button type="button" class="pl-day${out ? " out" : ""}${d === today ? " today" : ""}" data-cal-day="${d}" tabindex="${d === sel ? 0 : -1}" aria-selected="${d === sel}"${d === today ? ' aria-current="date"' : ""} aria-label="${WD_LONG[dow(d)]} ${longDate(d)}${busy.length ? ": " + esc(busy.join("; ")) : ", both units free"}">
+      <span class="pl-n">${+d.slice(8)}</span>
+      <span class="pl-pills" aria-hidden="true">${pills}${ev.length > 3 ? `<span class="pl-more">+${ev.length - 2} more</span>` : ""}</span>
+      <span class="pl-dots" aria-hidden="true">${ev.slice(0,3).map(e => `<i class="dot ${e.kind === "out" ? "out" : e.unit}"></i>`).join("")}</span></button></div>`;
   }
-  return `<div class="card"><div class="spread"><div><h2>Occupancy calendar · ${ymLabel(ym)}</h2><span class="small muted">Each day shows two lanes: Bottom unit on top, Top unit below. Tap an empty lane to book it, or a coloured bar to open the stay.</span></div>
-      ${legend([["f-bottom", "Bottom unit · " + c.u.bottom.nights + " nights · " + pct(c.u.bottom.occ)],["f-top", "Top unit · " + c.u.top.nights + " nights · " + pct(c.u.top.occ)]])}</div>
-    <div class="cal-wrap"><div class="cal">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(w => `<div class="wd">${w}</div>`).join("")}${cells}</div></div>
-    <p class="small muted" style="margin:0">Bars cover the nights a guest stays. The check-out day is free for the next guest.</p></div>`;
+  const dayEv = dayEvents(sel), happening = dayEv.filter(e => e.kind !== "free").length;
+  const chip = k => `<button type="button" class="pl-chip" data-cal-unit="${k}" aria-pressed="${!S.calHide[k]}"><span class="dot ${k}"></span>${UNITS[k]} <span class="muted">· ${c.u[k].nights} nights · ${pct(c.u[k].occ)}</span></button>`;
+  return `<section class="card" style="gap:18px" aria-label="Calendar">
+    <header class="pl-head">
+      <div class="pl-title"><span class="pl-badge">${ico("cal")}</span><div><h2>Calendar</h2><span class="small muted">${ins} ${ins === 1 ? "check-in" : "check-ins"} in ${MONTHS_LONG[+ym.slice(5)-1]} ${ym.slice(0,4)}</span></div></div>
+      <div class="pl-tools">
+        <button type="button" class="pl-btn" data-cal-today="1">Today</button>
+        <div class="pl-seg"><button type="button" data-cal-step="-1" aria-label="Previous month">${ico("left")}</button><button type="button" data-cal-step="1" aria-label="Next month">${ico("right")}</button></div>
+        ${S.canWrite ? `<button type="button" class="pl-btn primary" data-new-at="${units[0] || "bottom"}|${sel}">${ico("plus")} New booking</button>` : ""}
+      </div>
+    </header>
+    <div class="pl-chips" role="group" aria-label="Show units">${chip("bottom")}${chip("top")}</div>
+    <div class="planner">
+      <div class="pl-month">
+        <div class="pl-mhead"><h3 aria-live="polite">${MONTHS_LONG[+ym.slice(5)-1]} ${ym.slice(0,4)}</h3><span class="small muted hint">Arrow keys move · Page Up/Down change month</span></div>
+        <div class="pl-wd">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(w => `<div><span class="l">${w}</span><span class="s">${w[0]}</span></div>`).join("")}</div>
+        <div class="pl-grid" role="grid" aria-label="${ymLabel(ym)}">${cells}</div>
+      </div>
+      <aside class="pl-panel" aria-label="Selected day">
+        <div class="pl-ph"><div><div class="eyebrow">${WD_LONG[dow(sel)]}${sel === today ? " · Today" : ""}</div><h3 style="font-size:18px">${longDate(sel)}</h3></div><span class="pl-count" title="Check-ins, stays and check-outs">${happening}</span></div>
+        ${units.length ? `<ul class="pl-list" data-k="${sel}">${dayEv.map(e => calCard(e, sel)).join("")}</ul>` : `<div class="pl-empty"><b>No unit shown</b><span class="small muted">Turn a unit back on above.</span></div>`}
+      </aside>
+    </div>
+    <p class="small muted" style="margin:0">A stay covers the nights a guest sleeps there. The check-out day is free for the next guest.</p>
+  </section>`;
+}
+function calSelect(d, focus){
+  S.calSel = d;
+  if (d.slice(0,7) !== S.anchor.slice(0,7)) S.anchor = d;
+  render();
+  if (focus) requestAnimationFrame(() => { const b = document.querySelector(`[data-cal-day="${d}"]`); if (b) b.focus(); });
 }
 
 function vBookings(){
@@ -1245,6 +1375,10 @@ document.addEventListener("click", async ev => {
   if (d.restore){ const [coll, id] = d.restore.split("|"); el.disabled = true; try { await restoreRow(coll, id); toast("Restored"); } catch (e){ el.disabled = false; toast(errText(e)); } return; }
   if (d.logFilter){ H.filter = d.logFilter; return render(); }
   if (d.day){ if (!seesMoney()) return; S.period = "day"; S.anchor = d.day; S.view = "overview"; render(); window.scrollTo(0,0); return; }
+  if (d.calDay) return calSelect(d.calDay);
+  if (d.calStep){ const ym = addMonths(S.anchor.slice(0,7), +d.calStep); S.anchor = ym + "-01"; S.calSel = today.slice(0,7) === ym ? today : ym + "-01"; return render(); }
+  if (d.calToday) return calSelect(today);
+  if (d.calUnit){ const k = d.calUnit, other = k === "bottom" ? "top" : "bottom"; if (!S.calHide[k] && S.calHide[other]) return; S.calHide[k] = !S.calHide[k]; return render(); }
   if (d.teamUser) return teamUserSheet(d.teamUser);
   if (d.tact) return teamAction(el);
   if (d.newAt){ const [unit, date] = d.newAt.split("|"); return bookingForm(null, {unit, checkIn: date}); }
@@ -1277,6 +1411,13 @@ document.addEventListener("click", async ev => {
   }
 });
 document.addEventListener("keydown", ev => {
+  if (ev.target.matches && ev.target.matches("[data-cal-day]")){
+    const d = ev.target.dataset.calDay, step = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[ev.key];
+    if (step){ ev.preventDefault(); return calSelect(addDays(d, step), true); }
+    if (ev.key === "Home"){ ev.preventDefault(); return calSelect(d.slice(0,7) + "-01", true); }
+    if (ev.key === "End"){ ev.preventDefault(); return calSelect(d.slice(0,7) + "-" + pad(dim(d.slice(0,7))), true); }
+    if (ev.key === "PageUp" || ev.key === "PageDown"){ ev.preventDefault(); return calSelect(addMonths(d.slice(0,7), ev.key === "PageDown" ? 1 : -1) + "-01", true); }
+  }
   if (ev.key === "Escape" && $("#overlay")) closeSheet();
   if (ev.key === "Enter" && ev.target.matches("tr[tabindex]")) ev.target.click();
 });
