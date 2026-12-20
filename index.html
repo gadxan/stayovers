@@ -229,6 +229,17 @@ svg.chart .grid{stroke:var(--line);stroke-width:1}
   .pl-panel{padding:16px}
 }
 
+.pl-chip.pick[aria-pressed="false"]{border-style:solid;background:var(--surface);color:var(--ink);opacity:1}
+.pl-chip.pick[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.bk-filters{display:flex;flex-direction:column;gap:8px}
+.bk-main{display:flex;flex-direction:column;gap:20px;min-width:0}
+.bk-gh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.bk-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bk-stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.bk-stat b{font-size:16px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-src{display:flex;flex-direction:column;gap:10px}
+.bk-srow{display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:13px}
 /* ID attachments */
 .thumbs{display:flex;flex-wrap:wrap;gap:8px}
 .thumb{position:relative;width:96px;height:72px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--sunk);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--muted);text-decoration:none}
@@ -732,6 +743,9 @@ const ICO = {
   users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   login:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
   logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  bolt:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  id:'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M16 10h2M16 14h2M6.17 15a3 3 0 0 1 5.66 0"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   tag:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/>',
 };
 const ico = (k, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
@@ -815,30 +829,57 @@ function calSelect(d, focus){
   if (focus) requestAnimationFrame(() => { const b = document.querySelector(`[data-cal-day="${d}"]`); if (b) b.focus(); });
 }
 
+function bkStatus(b){
+  if (!isDate(b.checkIn) || b.checkIn > today) return "up";
+  if (isDate(b.checkOut) && b.checkOut > today) return "in";
+  return "done";
+}
+function bkCard(b){
+  const st = bkStatus(b), n = nightsOf(b), u = usageOf(b), unit = b.unit === "top" ? "top" : "bottom";
+  const night = st === "in" ? Math.min(n, daysBetween(b.checkIn, today) + 1) : 0;
+  const share = st === "done" ? 100 : st === "in" && n ? Math.round(night / n * 100) : 0;
+  const stTag = st === "in" ? `<span class="pl-tag in">In house · night ${night} of ${n}</span>` : st === "up" ? `<span class="pl-tag stay">${b.checkIn === addDays(today,1) ? "Tomorrow" : "Upcoming"}</span>` : `<span class="pl-tag stay">Checked out</span>`;
+  const idTag = hasId(b) ? `<span class="pl-tag in" title="ID on file">${ico("id","xs")} ID</span>` : b.checkIn <= today ? `<span class="pl-tag outk">${ico("id","xs")} No ID</span>` : "";
+  const row = (k, label, v) => v ? `<div><dt>${ico(k,"xs")}<span class="sr">${label}</span></dt><dd>${v}</dd></div>` : "";
+  return `<li class="pl-card"><div class="row" style="gap:6px"><span class="pl-tag ${unit}">${UNIT_SHORT[b.unit] || "—"}</span>${stTag}${idTag}</div>
+    <h4>${esc(b.guest || "Guest")}</h4>${b.origin ? `<div class="small muted">${esc(b.origin)}</div>` : ""}
+    <dl class="pl-dl">${row("clock","Stay", `${dLabel(b.checkIn)} → ${dLabel(b.checkOut)} · ${n} ${n === 1 ? "night" : "nights"}`)}${row("users","Guests", +b.guests ? b.guests + (+b.guests === 1 ? " guest" : " guests") : "")}${row("phone","Phone", esc(b.phone || ""))}${row("tag","Source", esc((SOURCES[b.source] || "Other") + (b.agent ? " · " + b.agent : "")))}${row("bolt","Electricity used", u == null ? "" : nf1.format(u) + " kWh")}</dl>
+    <div class="pl-bar" aria-hidden="true"><i class="${unit}" style="width:${share}%"></i></div>
+    <div class="pl-foot"><div><b>${+b.amount ? tsh(b.amount) : '<span class="muted">Not paid yet</span>'}</b>${+b.fees ? `<div class="small muted">Fees ${tsh(b.fees)}</div>` : ""}</div><button type="button" class="pl-btn" data-edit-booking="${esc(b.id)}">Open stay</button></div></li>`;
+}
 function vBookings(){
   const r = range();
-  const list = bookingsInRange(r).reverse()
+  const all = bookingsInRange(r)
     .filter(b => S.filt.unit === "all" || b.unit === S.filt.unit)
     .filter(b => S.filt.source === "all" || (b.source || "other") === S.filt.source);
-  const tot = list.reduce((a,b) => ({n:a.n + nightsOf(b), amt:a.amt + (+b.amount || 0)}), {n:0, amt:0});
-  const opt = (o, v) => Object.entries(o).map(([k,l]) => `<option value="${k}"${v === k ? " selected" : ""}>${esc(l)}</option>`).join("");
-  const missing = list.filter(b => b.checkIn <= today && !hasId(b)).length;
-  return `<div class="card"><div class="spread"><div><h2>Bookings</h2><span class="small muted">${list.length} stays in ${esc(periodLabel())} · ${tot.n} nights · ${tsh(tot.amt)}${missing ? ` · <span class="bad">${missing} without ID</span>` : ""}</span></div>
-    <div class="row"><div class="filters">
-      <select id="f-unit" aria-label="Filter by unit"><option value="all">Both units</option>${opt(UNITS,S.filt.unit)}</select>
-      <select id="f-source" aria-label="Filter by source"><option value="all">All sources</option>${opt(SOURCES,S.filt.source)}</select>
-    </div>${S.canWrite ? '<button class="btn primary" data-act="new-booking">Add booking</button>' : ""}</div></div>
-    ${list.length ? `<div class="tbl-wrap"><table><thead><tr><th>Stay</th><th>Unit</th><th>Guest</th><th>ID</th><th>Source</th><th class="n">Nights</th><th class="n">Received</th><th class="n">Fees</th><th class="n">kWh used</th></tr></thead><tbody>
-      ${list.map(b => { const u = usageOf(b); return `<tr class="click" data-edit-booking="${esc(b.id)}" tabindex="0">
-        <td>${dLabel(b.checkIn)} → ${dLabel(b.checkOut)} ${stayStatus(b)}</td>
-        <td><span class="occupant"><span class="sw ${b.unit === "top" ? "top" : "bottom"}"></span>${UNIT_SHORT[b.unit] || "—"}</span></td>
-        <td>${esc(b.guest || "—")}${b.origin ? `<div class="small muted">${esc(b.origin)}</div>` : ""}</td>
-        <td>${hasId(b) ? `<span class="pill ok">✓ ${b.idDocs && b.idDocs.length ? b.idDocs.length + " file" + (b.idDocs.length > 1 ? "s" : "") : "Number"}</span>` : b.checkIn <= today ? '<span class="pill warn">Missing</span>' : '<span class="muted">—</span>'}</td>
-        <td>${SOURCES[b.source] || "Other"}${b.agent ? `<div class="small muted">${esc(b.agent)}</div>` : ""}</td>
-        <td class="n">${nightsOf(b)}</td><td class="n">${tsh(b.amount)}</td><td class="n">${+b.fees ? tsh(b.fees) : "—"}</td>
-        <td class="n">${u == null ? '<span class="muted">—</span>' : nf1.format(u)}</td></tr>`; }).join("")}
-    </tbody></table></div>` : `<div class="empty">No bookings in ${esc(periodLabel())}.${S.canWrite ? ' <button class="btn primary" data-act="new-booking">Add booking</button>' : ""}</div>`}
-  </div>`;
+  const tot = all.reduce((a,b) => ({n:a.n + nightsOf(b), amt:a.amt + (+b.amount || 0), fees:a.fees + (+b.fees || 0)}), {n:0, amt:0, fees:0});
+  const missing = all.filter(b => b.checkIn <= today && !hasId(b)).length;
+  const groups = [["in","In house", all.filter(b => bkStatus(b) === "in")], ["up","Upcoming", all.filter(b => bkStatus(b) === "up")], ["done","Checked out", all.filter(b => bkStatus(b) === "done").reverse()]].filter(g => g[2].length);
+  const inPeriod = bookingsInRange(r);
+  const srcKeys = Object.keys(SOURCES).filter(k => inPeriod.some(b => (b.source || "other") === k));
+  const chip = (attr, v, label, on, dot = "") => `<button type="button" class="pl-chip pick" data-${attr}="${v}" aria-pressed="${on}">${dot}${esc(label)}</button>`;
+  const unitChips = [["all","Both units"],["bottom","Bottom unit"],["top","Top unit"]].map(([v,l]) => chip("bk-unit", v, l, S.filt.unit === v, v === "all" ? "" : `<span class="dot ${v}"></span>`)).join("");
+  const srcChips = [chip("bk-src", "all", "All sources", S.filt.source === "all")].concat(srcKeys.map(k => chip("bk-src", k, SOURCES[k], S.filt.source === k, `<span class="dot" style="background:${SRC_COLOR[k]}"></span>`))).join("");
+  const bySrc = srcKeys.map(k => { const l = all.filter(b => (b.source || "other") === k); return [k, l.length, l.reduce((a,b) => a + (+b.amount || 0), 0)]; }).filter(x => x[1]).sort((a,b) => b[2] - a[2]);
+  const maxSrc = Math.max(1, ...bySrc.map(x => x[2]));
+  const stat = (label, v, cls = "") => `<div class="bk-stat"><span class="small muted">${label}</span><b class="${cls}">${v}</b></div>`;
+  return `<section class="card" style="gap:18px" aria-label="Bookings">
+    <header class="pl-head">
+      <div class="pl-title"><span class="pl-badge">${ico("list")}</span><div><h2>Bookings</h2><span class="small muted">${all.length} ${all.length === 1 ? "stay" : "stays"} in ${esc(periodLabel())}</span></div></div>
+      ${S.canWrite ? `<div class="pl-tools"><button type="button" class="pl-btn primary" data-act="new-booking">${ico("plus")} Add booking</button></div>` : ""}
+    </header>
+    <div class="bk-filters"><div class="pl-chips" role="group" aria-label="Filter by unit">${unitChips}</div><div class="pl-chips" role="group" aria-label="Filter by source">${srcChips}</div></div>
+    <div class="planner">
+      <div class="bk-main">${groups.length ? groups.map(([k,label,list]) => `<section class="bk-group" aria-label="${label}"><div class="bk-gh"><h3>${label}</h3><span class="pl-count">${list.length}</span></div><ul class="pl-list bk-grid">${list.map(bkCard).join("")}</ul></section>`).join("")
+        : `<div class="pl-empty"><b>No bookings in ${esc(periodLabel())}</b><span class="small muted">Change the period above, or add a stay.</span>${S.canWrite ? `<button type="button" class="pl-btn" data-act="new-booking" style="margin-top:8px">${ico("plus","xs")} Add booking</button>` : ""}</div>`}</div>
+      <aside class="pl-panel" aria-label="Summary">
+        <div class="pl-ph"><div><div class="eyebrow">${esc(periodLabel())}</div><h3 style="font-size:18px">Summary</h3></div></div>
+        <div class="bk-stats">${stat("Stays", all.length)}${stat("Nights", tot.n)}${stat("Received", tsh(tot.amt))}${stat("Fees paid", tot.fees ? tsh(tot.fees) : "—")}</div>
+        ${missing ? `<div class="warnbox">${missing} ${missing === 1 ? "guest has" : "guests have"} checked in without an ID on file.</div>` : ""}
+        ${bySrc.length ? `<div><div class="eyebrow" style="margin-bottom:8px">Where guests came from</div><div class="bk-src">${bySrc.map(([k,c,amt]) => `<div class="bk-srow"><span>${SOURCES[k]}</span><span class="small muted num">${c} · ${compact(amt)}</span><div class="pl-bar" style="margin:0;grid-column:1/-1"><i style="width:${amt/maxSrc*100}%;background:${SRC_COLOR[k]}"></i></div></div>`).join("")}</div></div>` : ""}
+      </aside>
+    </div>
+  </section>`;
 }
 
 function vMoney(){
@@ -1375,6 +1416,8 @@ document.addEventListener("click", async ev => {
   if (d.restore){ const [coll, id] = d.restore.split("|"); el.disabled = true; try { await restoreRow(coll, id); toast("Restored"); } catch (e){ el.disabled = false; toast(errText(e)); } return; }
   if (d.logFilter){ H.filter = d.logFilter; return render(); }
   if (d.day){ if (!seesMoney()) return; S.period = "day"; S.anchor = d.day; S.view = "overview"; render(); window.scrollTo(0,0); return; }
+  if (d.bkUnit){ S.filt.unit = d.bkUnit; return render(); }
+  if (d.bkSrc){ S.filt.source = d.bkSrc; return render(); }
   if (d.calDay) return calSelect(d.calDay);
   if (d.calStep){ const ym = addMonths(S.anchor.slice(0,7), +d.calStep); S.anchor = ym + "-01"; S.calSel = today.slice(0,7) === ym ? today : ym + "-01"; return render(); }
   if (d.calToday) return calSelect(today);
