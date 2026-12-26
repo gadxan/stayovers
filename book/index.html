@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stay Over Mikocheni: two furnished homes to book in Dar es Salaam</title>
+<meta name="description" content="Two furnished two-bedroom homes in one house in Mikocheni, Dar es Salaam. See photos, check free dates and send a booking request.">
+<meta property="og:title" content="Stay Over Mikocheni">
+<meta property="og:description" content="Two furnished two-bedroom homes in one house in Mikocheni, Dar es Salaam. Check free dates and book.">
+<meta property="og:image" content="https://stayovers-two.vercel.app/book/media/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#eaf3f9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4f91'/%3E%3Cpath d='M7 14 20 7l5 4v5H7zM11 18h12v7H11z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Italiana&display=swap">
+<script src="/config.js"></script>
+<style>
+/* One house, two floors: the photo of the house is the way in, and each unit takes the colour of its own sofa. */
+:root{--sky:#eaf3f9;--paper:#fff;--ink:#10222d;--soft:#4c616d;--line:#c9d8e2;--cobalt:#1d4f91;--rust:#a3412a;--olive:#5b5e33;--bad:#a92c1c;--unit:var(--cobalt)}
+[data-u="bottom"]{--unit:var(--rust)}
+[data-u="top"]{--unit:var(--olive)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:68px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:400 17px/1.55 "Familjen Grotesk",system-ui,sans-serif}
+img,video{display:block;max-width:100%}
+h1,h2,h3,p,dl,dd,ul,fieldset{margin:0;padding:0;border:0}
+ul{list-style:none}
+h1,h2{font-weight:700;letter-spacing:-.025em;line-height:1.04;text-wrap:balance}
+h1{font-size:clamp(40px,5.6vw,76px)}
+h2{font-size:clamp(32px,4vw,52px)}
+h3{font-size:20px;line-height:1.25}
+a{color:var(--cobalt)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cobalt);outline-offset:3px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-right))}
+.soft{color:var(--soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;border:2px solid var(--unit);border-radius:6px;background:var(--unit);color:#fff;font-weight:600;text-decoration:none;text-align:center}
+.btn:hover{filter:brightness(1.12)}
+.btn.line{background:transparent;color:var(--unit)}
+.btn:disabled{opacity:.55;cursor:progress}
+
+.bar{position:sticky;top:0;z-index:5;background:var(--sky);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:20px;min-height:68px}
+.mark{font:400 27px/1 Italiana,serif;letter-spacing:.02em;color:var(--ink);text-decoration:none;margin-right:auto;white-space:nowrap}
+.mark span{display:block;font:500 13px/1.3 "Familjen Grotesk",sans-serif;letter-spacing:0;color:var(--soft)}
+.bar nav{display:flex;gap:22px;align-items:center}
+.bar nav a:not(.btn){color:var(--ink);text-decoration:none;font-weight:500}
+.bar nav a:not(.btn):hover{text-decoration:underline;text-underline-offset:5px}
+.bar .btn{min-height:44px;padding:8px 18px}
+
+.hero{display:grid;grid-template-columns:1fr minmax(0,540px);gap:clamp(28px,6vw,90px);align-items:center;padding-block:clamp(24px,4vw,56px)}
+.hero p{font-size:20px;max-width:34em;margin:22px 0 30px}
+.house{position:relative;aspect-ratio:3/4}
+.house img{width:100%;height:100%;object-fit:cover;border-radius:4px}
+.floor{position:absolute;display:flex;align-items:center;text-decoration:none;color:#fff;font-weight:600}
+.floor b{background:var(--unit);padding:10px 16px;border-radius:6px;font-weight:600;line-height:1.25;box-shadow:0 2px 14px #0005}
+.floor small{display:block;font-size:14px;font-weight:400}
+.floor::before{content:"";order:2;width:clamp(20px,5vw,54px);height:2px;background:#fff}
+.floor::after{content:"";order:3;width:14px;height:14px;border-radius:50%;background:var(--unit);border:3px solid #fff;margin-left:-2px;transition:transform .2s}
+.floor:hover::after{transform:scale(1.35)}
+.floor.t{top:33%;right:44%}
+.floor.b{top:60%;right:26%}
+
+.unit{background:var(--paper);border-top:8px solid var(--unit);padding-block:clamp(48px,7vw,96px)}
+.unit + .unit{border-top-width:8px}
+.uhead{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:clamp(28px,6vw,90px);align-items:center}
+.tour{position:relative;aspect-ratio:9/16;border-radius:4px;overflow:hidden;background:var(--ink)}
+.tour video{width:100%;height:100%;object-fit:cover}
+.tour button{position:absolute;left:12px;bottom:12px;border:0;border-radius:6px;background:#fff;color:var(--ink);font-weight:600;font-size:15px;min-height:44px;padding:8px 16px}
+.uhead h2 + p{font-size:19px;margin:18px 0 26px;max-width:36em}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;max-width:620px;border-top:1px solid var(--line);margin-bottom:26px}
+.facts li{padding:11px 0;border-bottom:1px solid var(--line)}
+.buy{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
+.price b{font-size:26px;letter-spacing:-.01em}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:clamp(28px,4vw,48px) max(20px,calc((100vw - 1200px)/2)) 14px;scrollbar-color:var(--unit) transparent}
+.strip button{flex:none;border:0;padding:0;background:var(--line);height:clamp(300px,42vw,470px);aspect-ratio:3/4;scroll-snap-align:center;border-radius:4px;overflow:hidden}
+.strip img{width:100%;height:100%;object-fit:cover}
+
+.book{padding-block:clamp(48px,7vw,96px)}
+.book > .wrap > p{font-size:19px;margin:16px 0 34px;max-width:42em}
+.bgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:clamp(24px,4vw,56px);align-items:start}
+.part{padding-bottom:34px}
+.part > h3{margin-bottom:14px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pick label{position:relative;display:flex;gap:14px;align-items:center;background:var(--paper);border:2px solid var(--line);border-radius:6px;padding:10px;cursor:pointer}
+.pick img{width:64px;height:76px;object-fit:cover;border-radius:3px}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick label:has(:checked){border-color:var(--unit);box-shadow:inset 0 0 0 1px var(--unit)}
+.pick label:has(:focus-visible){outline:3px solid var(--cobalt);outline-offset:3px}
+.pick b{display:block;color:var(--unit)}
+.pick span span{font-size:15px;color:var(--soft)}
+.cal{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px clamp(10px,2vw,22px) 20px}
+.calnav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.calnav button{width:46px;height:46px;border:1px solid var(--line);border-radius:6px;background:transparent;font-size:22px;line-height:1}
+.calnav button:disabled{opacity:.3;cursor:default}
+.months{display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,3vw,38px)}
+.mon h4{margin:0 0 8px;text-align:center;font-size:17px;font-weight:600}
+.days{display:grid;grid-template-columns:repeat(7,1fr);row-gap:3px;text-align:center}
+.days i{font-style:normal;font-size:13px;color:var(--soft);padding-bottom:4px}
+.days button{border:0;background:none;min-height:44px;padding:0;font-variant-numeric:tabular-nums;font-weight:500;border-radius:5px}
+.days button:hover:not([aria-disabled="true"]){background:var(--sky)}
+.days button[aria-disabled="true"]{color:#83939d;text-decoration:line-through;cursor:not-allowed;font-weight:400}
+.days button.mid{background:color-mix(in srgb,var(--unit) 16%,white);border-radius:0}
+.days button.end{background:var(--unit)!important;color:#fff;text-decoration:none}
+.calmsg{margin-top:14px;min-height:26px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.fields .wide{grid-column:1/-1}
+.fields label{display:block;font-weight:600;margin-bottom:6px}
+.fields label span{font-weight:400;color:var(--soft)}
+.fields input,.fields textarea,.fields select{width:100%;min-height:50px;border:1px solid #8ba0ad;border-radius:6px;background:var(--paper);padding:11px 14px;font-size:17px}
+.fields textarea{min-height:104px;resize:vertical}
+.fields [aria-invalid="true"]{border:2px solid var(--bad)}
+.err{color:var(--bad);font-weight:500;font-size:15px;margin-top:6px}
+.sum{position:sticky;top:92px;background:var(--paper);border-top:8px solid var(--unit);border-radius:0 0 6px 6px;padding:22px}
+.sum dl{margin:14px 0 18px}
+.sum dl div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.sum dt{color:var(--soft)}
+.sum dd{font-weight:600;text-align:right}
+.sum .btn{width:100%}
+.sum p{font-size:15px;margin-top:14px}
+.done{margin-top:28px;background:var(--paper);border-top:8px solid var(--unit);padding:clamp(24px,5vw,56px);max-width:760px}
+.done p{margin:16px 0}
+.done .buy{margin-top:26px}
+
+.know{background:var(--ink);color:#fff;padding-block:clamp(48px,6vw,84px)}
+.know .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(28px,6vw,90px)}
+.know a{color:#a9d3f5}
+.know dl{display:grid;gap:0}
+.know dl div{display:grid;grid-template-columns:170px 1fr;gap:20px;padding:15px 0;border-top:1px solid #3a4e5a}
+.know dt{font-weight:600}
+.know dd{color:#d5e0e7}
+footer{background:var(--ink);color:#b9c8d1;padding:0 0 calc(40px + env(safe-area-inset-bottom));font-size:15px}
+dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100vw;height:100dvh;color:#fff}
+dialog::backdrop{background:#081218f2}
+.lb{height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:12px}
+.lb img{width:100%;height:100%;object-fit:contain;min-height:0}
+.lb div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:0}
+.lb .pic{min-height:0;overflow:hidden}
+.lb button{flex:none;min-height:48px;min-width:48px;padding:8px 18px;border:1px solid #fff8;border-radius:6px;background:transparent;color:#fff;font-weight:600}
+
+@media (max-width:940px){
+  .bgrid{grid-template-columns:1fr}
+  .sum{position:static}
+}
+@media (max-width:760px){
+  .bar nav a:not(.btn){display:none}
+  .hero{grid-template-columns:1fr;padding-top:26px}
+  .hero p{font-size:18px;margin:16px 0 22px}
+  .house{margin-inline:-20px}
+  .house img{border-radius:0}
+  .uhead{grid-template-columns:1fr}
+  .uhead > div:first-child{order:2}
+  .tour{max-width:320px}
+  .months{grid-template-columns:1fr}
+  .mon + .mon{display:none}
+  .pick label{flex-direction:column;align-items:flex-start;gap:8px}
+  .pick img{width:100%;height:96px}
+  .fields{grid-template-columns:1fr}
+  .know .wrap{grid-template-columns:1fr}
+  .know dl div{grid-template-columns:1fr;gap:2px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="mark" href="#house">STAY OVER<span>Mikocheni, Dar es Salaam</span></a>
+  <nav aria-label="Main"><a href="#top">Top unit</a><a href="#bottom">Bottom unit</a><a href="#know">Good to know</a><a class="btn" href="#book">Check dates</a></nav>
+</div></header>
+
+<main>
+<section class="wrap hero" id="house">
+  <div>
+    <h1>One house in Mikocheni, two homes to stay in</h1>
+    <p>Each unit is fully furnished, with two bedrooms, its own kitchen and room for four guests. Pick a floor, check which dates are free and ask to book.</p>
+    <a class="btn" href="#book">Check dates</a>
+  </div>
+  <div class="house">
+    <img src="/book/media/house-1280.webp" srcset="/book/media/house-640.webp 640w, /book/media/house-1280.webp 1280w" sizes="(max-width:760px) 100vw, 540px" width="1280" height="1707" alt="The house: a two-storey building with a glass-fronted balcony above a brick and marble entrance" fetchpriority="high">
+    <a class="floor t" data-u="top" href="#top"><b>Top unit<small>With the balcony</small></b></a>
+    <a class="floor b" data-u="bottom" href="#bottom"><b>Bottom unit<small>Ground floor</small></b></a>
+  </div>
+</section>
+
+<div id="units"></div>
+
+<section class="book" id="book"><div class="wrap" data-u="bottom" id="bookbox">
+  <h2 id="bookh">Check dates and book</h2>
+  <p id="bookintro">Send your dates and we’ll reply to confirm. Nothing is charged on this page.</p>
+  <div id="closed" class="done" hidden></div>
+  <form class="bgrid" id="form" novalidate>
+    <div>
+      <fieldset class="part"><legend style="display:contents"><h3 style="margin-bottom:14px">Which unit?</h3></legend><div class="pick" id="pick"></div></fieldset>
+      <div class="part" id="datepart"><h3 id="dateh">Which dates?</h3>
+        <div class="cal" role="group" aria-labelledby="dateh">
+          <div class="calnav"><button type="button" id="prev" aria-label="Earlier month">‹</button><span class="soft" id="calhint"></span><button type="button" id="next" aria-label="Later month">›</button></div>
+          <div class="months" id="months"></div>
+          <p class="calmsg" id="calmsg" aria-live="polite"></p>
+        </div>
+        <p class="err" id="e-dates" role="alert"></p>
+      </div>
+      <div class="part"><h3>Who’s coming?</h3>
+        <div class="fields">
+          <div><label for="name">Full name</label><input id="name" autocomplete="name" maxlength="80" required><p class="err" id="e-name"></p></div>
+          <div><label for="guests">Guests</label><select id="guests"><option value="1">1 guest</option><option value="2" selected>2 guests</option><option value="3">3 guests</option><option value="4">4 guests</option></select><p class="err" id="e-guests"></p></div>
+          <div><label for="phone">Phone or WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="24" placeholder="+255 7…" required><p class="err" id="e-phone"></p></div>
+          <div><label for="email">Email <span>(optional)</span></label><input id="email" type="email" autocomplete="email" maxlength="120"><p class="err" id="e-email"></p></div>
+          <div class="wide"><label for="note">Anything we should know? <span>(optional)</span></label><textarea id="note" maxlength="600" placeholder="Arrival time, children, a photo shoot…"></textarea><p class="err" id="e-note"></p></div>
+        </div>
+      </div>
+    </div>
+    <aside class="sum" aria-label="Your request"><h3 id="s-unit"></h3><dl id="s-list"></dl>
+      <button class="btn" type="submit" id="send">Send booking request</button>
+      <p class="err" id="e-form" role="alert"></p>
+      <p class="soft">Your dates are booked once we confirm them. We only use your details to answer this request.</p>
+    </aside>
+  </form>
+  <div class="done" id="done" tabindex="-1" hidden></div>
+</div></section>
+
+<section class="know" id="know"><div class="wrap">
+  <h2>Good to know</h2>
+  <dl>
+    <div><dt>Check in</dt><dd>After 14:00</dd></div>
+    <div><dt>Check out</dt><dd>Before 10:00</dd></div>
+    <div><dt>Getting here</dt><dd>The house is in Mikocheni B, Dar es Salaam. We send directions when your stay is confirmed, and there is free parking inside the gate.</dd></div>
+    <div><dt>ID</dt><dd>Bring a passport, national ID or driving licence for check-in.</dd></div>
+    <div><dt>Safety</dt><dd>There are security cameras outside the house. There is no smoke alarm or carbon monoxide alarm.</dd></div>
+    <div><dt>Reviews</dt><dd>Read what guests wrote on Airbnb about the <a href="https://www.airbnb.com/rooms/1432026351914537914" rel="noopener" target="_blank">top unit</a> and the <a href="https://www.airbnb.com/rooms/1431116376723989927" rel="noopener" target="_blank">bottom unit</a>.</dd></div>
+    <div id="wa-row" hidden><dt>Questions</dt><dd><a id="wa-link" rel="noopener" target="_blank">Message us on WhatsApp</a></dd></div>
+  </dl>
+</div></section>
+</main>
+<footer><div class="wrap">Stay Over, Mikocheni B, Dar es Salaam</div></footer>
+
+<dialog id="lb" aria-label="Photo viewer"><div class="lb"><div><span id="lb-n"></span><button type="button" id="lb-x">Close</button></div><div class="pic"><img id="lb-img" alt=""></div><div><button type="button" id="lb-p">Previous</button><span id="lb-t"></span><button type="button" id="lb-f">Next</button></div></div></dialog>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const UNITS = {
+  top: {name:"Top unit", line:"Upstairs, with a private balcony for slow mornings, a curved olive sofa and a glass-walled kitchen.",
+    facts:["4 guests","2 bedrooms, 2 beds","3 bathrooms","Private balcony","Kitchen with oven and hob","Air conditioning","Fast WiFi","TV","Washing machine","Free parking"],
+    pics:[["living","Living room with a curved olive sofa, white table and TV wall"],["balcony","Balcony with woven chairs and a jute rug"],["bedroom","Bedroom with a double bed and warm lighting"],["kitchen","Kitchen with oven, sink and star-shaped lamps"],["dining","Dining table set for four"],["lounge","Sitting area with blue chairs"],["bedroom-2","Second bedroom with air conditioning"],["bathroom","Bathroom with a copper basin and round mirror"],["balcony-long","Covered balcony seen along its length"],["kitchen-hob","Kitchen with gas hob and extractor"],["landing","Landing with wooden shelves and a glass rail"],["shower","Shower behind a frosted glass door"],["washer","Washing machine"]]},
+  bottom: {name:"Bottom unit", line:"On the ground floor, with red leather sofas, a tree-trunk coffee table and a dining room beside an open kitchen.",
+    facts:["4 guests","2 bedrooms, 2 beds","2 bathrooms","Patio","Kitchen with oven and hob","Air conditioning","Fast WiFi","TV","Washing machine","Free parking"],
+    pics:[["living","Living room with red leather sofas and a stone TV wall"],["dining","Dining table looking through to the living room"],["bedroom","Bedroom with a double bed and full-length curtains"],["kitchen","Kitchen with marble-look walls and wood floor"],["sofas","Red leather sofas around a tree-trunk coffee table"],["bedroom-rattan","Second bedroom with a rattan headboard"],["bathroom","Bathroom with a basin and walk-in shower"],["dining-table","Dining table set for four"],["kitchen-oven","Kitchen with built-in oven and fridge"],["wardrobe","Bedroom with wardrobe and its own bathroom"],["bathroom-2","Bathroom with stone wall and shelves"],["washer","Washing machine"],["driveway","Paved drive beside the house"],["gate","The front gate"]]}
+};
+const nf = new Intl.NumberFormat("en-US"), tsh = n => "TSh " + nf.format(Math.round(n));
+const pad = n => String(n).padStart(2, "0");
+const parse = d => new Date(d + "T00:00:00Z"), iso = d => d.toISOString().slice(0,10);
+const addDays = (d, n) => { const x = parse(d); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
+const between = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+const addMonth = (ym, n) => { const [y,m] = ym.split("-").map(Number), t = y*12 + m - 1 + n; return Math.floor(t/12) + "-" + pad(t%12 + 1); };
+const fmt = (d, o) => new Intl.DateTimeFormat("en-GB", {timeZone:"UTC", ...o}).format(parse(d));
+const long = d => fmt(d, {weekday:"short", day:"numeric", month:"short", year:"numeric"});
+const nightsTxt = n => n + (n === 1 ? " night" : " nights");
+const LAST = 365, MAXN = 60;
+
+let info = null, loadFailed = false, unit = "bottom", from = null, to = null, focusDay = null;
+let today = iso(new Date(Date.now() + 3*36e5)), month = today.slice(0,7); // Dar es Salaam is UTC+3
+let blocked = {top:new Set(), bottom:new Set()};
+
+/* ---------- the units ---------- */
+const src = (u, k, w) => `/book/media/${u}-${k}-${w}.webp`;
+$("#units").innerHTML = ["top","bottom"].map(u => { const x = UNITS[u]; return `<section class="unit" id="${u}" data-u="${u}">
+  <div class="wrap uhead"><div class="tour"><video id="v-${u}" muted loop playsinline preload="none" poster="${src(u, "living", 640)}" aria-label="Video tour of the ${x.name.toLowerCase()}"><source src="/book/media/${u}-tour.mp4" type="video/mp4"></video><button type="button" data-tour="${u}">Play the tour</button></div>
+  <div><h2>${x.name}</h2><p>${x.line}</p><ul class="facts">${x.facts.map(f => `<li>${f}</li>`).join("")}</ul>
+  <div class="buy"><span class="price" id="price-${u}"></span><button type="button" class="btn" data-choose="${u}">Check ${x.name.toLowerCase()} dates</button></div></div></div>
+  <div class="strip" tabindex="0" role="group" aria-label="Photos of the ${x.name.toLowerCase()}">${x.pics.map(([k,alt], i) => `<button type="button" data-pic="${u}|${i}" aria-label="Enlarge photo: ${esc(alt)}"><img src="${src(u,k,640)}" srcset="${src(u,k,640)} 640w, ${src(u,k,1280)} 1280w" sizes="(max-width:760px) 230px, 355px" loading="lazy" alt="${esc(alt)}"></button>`).join("")}</div>
+</section>`; }).join("");
+$("#pick").innerHTML = ["top","bottom"].map(u => `<label data-u="${u}"><input type="radio" name="unit" value="${u}"${u === unit ? " checked" : ""}><img src="${src(u,"living",640)}" alt="" loading="lazy"><span><b>${UNITS[u].name}</b><span id="pp-${u}">2 bedrooms, ${u === "top" ? 3 : 2} bathrooms</span></span></label>`).join("");
+
+/* ---------- photo viewer ---------- */
+let lbU = "top", lbI = 0;
+function showPic(){ const l = UNITS[lbU].pics; lbI = (lbI + l.length) % l.length; const [k, alt] = l[lbI]; $("#lb-img").src = src(lbU, k, 1280); $("#lb-img").alt = alt; $("#lb-t").textContent = alt; $("#lb-n").textContent = `${UNITS[lbU].name}, photo ${lbI + 1} of ${l.length}`; }
+$("#lb-x").onclick = () => $("#lb").close();
+$("#lb-p").onclick = () => { lbI--; showPic(); };
+$("#lb-f").onclick = () => { lbI++; showPic(); };
+$("#lb").addEventListener("keydown", e => { if (e.key === "ArrowLeft"){ lbI--; showPic(); } if (e.key === "ArrowRight"){ lbI++; showPic(); } });
+
+/* ---------- dates ---------- */
+const priceOf = u => info && +info.prices[u] || 0;
+const minN = () => info ? info.minNights : 1;
+const okStart = d => d >= today && d <= addDays(today, LAST) && !blocked[unit].has(d);
+function okEnd(d){
+  if (!from || d <= from) return false;
+  const n = between(from, d); if (n < minN() || n > MAXN) return false;
+  for (let x = from; x < d; x = addDays(x, 1)) if (blocked[unit].has(x)) return false;
+  return true;
+}
+const canPick = d => (from && !to && okEnd(d)) || okStart(d);
+function monthHtml(ym){
+  const first = ym + "-01", lead = (parse(first).getUTCDay() + 6) % 7, len = between(first, addMonth(ym, 1) + "-01");
+  let h = "";
+  for (let i = 0; i < lead; i++) h += "<span></span>";
+  for (let i = 0; i < len; i++){
+    const d = addDays(first, i), ends = d === from || d === to, mid = from && to && d > from && d < to, ok = info && canPick(d);
+    const st = d === from ? ", check in" : d === to ? ", check out" : mid ? ", in your stay" : ok ? "" : ", not available";
+    h += `<button type="button" data-d="${d}" class="${ends ? "end" : mid ? "mid" : ""}" tabindex="${d === focusDay ? 0 : -1}" ${ok || ends || mid ? "" : 'aria-disabled="true"'} aria-pressed="${!!(ends || mid)}" aria-label="${fmt(d, {weekday:"long", day:"numeric", month:"long"})}${st}">${i + 1}</button>`;
+  }
+  return `<div class="mon"><h4>${fmt(first, {month:"long", year:"numeric"})}</h4><div class="days">${["Mo","Tu","We","Th","Fr","Sa","Su"].map(x => `<i aria-hidden="true">${x}</i>`).join("")}${h}</div></div>`;
+}
+const oneMonth = matchMedia("(max-width:760px)");
+function draw(){
+  const span = oneMonth.matches ? 1 : 2, lastYm = addDays(today, LAST).slice(0,7);
+  if (!focusDay || focusDay.slice(0,7) < month || focusDay.slice(0,7) >= addMonth(month, span)) focusDay = from && from.slice(0,7) >= month && from.slice(0,7) < addMonth(month, span) ? from : month === today.slice(0,7) ? today : month + "-01";
+  $("#bookbox").dataset.u = unit;
+  $("#months").innerHTML = monthHtml(month) + (span === 2 ? monthHtml(addMonth(month, 1)) : "");
+  $("#prev").disabled = month <= today.slice(0,7); $("#next").disabled = month >= lastYm;
+  $("#calhint").textContent = !info ? "" : !from ? "Tap your check-in day" : !to ? "Now tap your check-out day" : "Tap a new day to start again";
+  const n = from && to ? between(from, to) : 0, p = priceOf(unit);
+  $("#calmsg").innerHTML = loadFailed ? `We couldn’t load the free dates. <button type="button" class="btn line" id="retry" style="min-height:44px;padding:6px 16px">Try again</button>`
+    : !info ? "Loading free dates…" : n ? `${long(from)} to ${long(to)}, ${nightsTxt(n)}` : from ? `Check in ${long(from)}${minN() > 1 ? `. Stays are ${nightsTxt(minN())} or more.` : ""}` : `Crossed-out days are not available${minN() > 1 ? `. Stays are ${nightsTxt(minN())} or more.` : "."}`;
+  $("#s-unit").textContent = UNITS[unit].name;
+  const g = +$("#guests").value, row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
+  $("#s-list").innerHTML = row("Check in", from ? long(from) : "Not chosen") + row("Check out", to ? long(to) : "Not chosen") + row("Guests", g) + (n ? row("Length", nightsTxt(n)) : "") + (p ? row("Per night", tsh(p)) + (n ? row("Total", tsh(p*n)) : "") : row("Price", "We’ll send it with our reply"));
+}
+function pickDay(d){
+  if (!info) return;
+  focusDay = d;
+  if (from && !to && okEnd(d)) to = d;
+  else if (okStart(d)){ from = d; to = null; }
+  else return draw(), refocus();
+  $("#e-dates").textContent = "";
+  draw(); refocus();
+}
+function refocus(){ $(`[data-d="${focusDay}"]`)?.focus({preventScroll:true}); }
+function moveMonth(n){ month = addMonth(month, n); focusDay = null; draw(); }
+function setUnit(u){
+  unit = u; const r = $(`input[name=unit][value=${u}]`); if (r) r.checked = true;
+  if (from && (!okStart(from) || (to && !okEnd(to)))){ from = to = null; if (info) $("#e-dates").textContent = `Those dates are taken in the ${UNITS[u].name.toLowerCase()}. Choose others.`; }
+  else $("#e-dates").textContent = "";
+  draw();
+}
+$("#months").addEventListener("keydown", e => {
+  const d = e.target.dataset?.d, s = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[e.key]; if (!d || !s) return;
+  e.preventDefault(); const t = addDays(d, s); if (t < today || t > addDays(today, LAST)) return;
+  const span = oneMonth.matches ? 1 : 2; if (t.slice(0,7) < month) month = addMonth(month, -1); else if (t.slice(0,7) >= addMonth(month, span)) month = addMonth(month, 1);
+  focusDay = t; draw(); refocus();
+});
+oneMonth.addEventListener("change", draw);
+
+/* ---------- talking to the booking system ---------- */
+async function rpc(name, body){
+  const c = window.STAYOVER_CONFIG; if (!c) throw new Error("config");
+  const r = await fetch(`${c.supabaseUrl}/rest/v1/rpc/${name}`, {method:"POST", headers:{"content-type":"application/json", apikey:c.supabaseAnonKey}, body:JSON.stringify(body || {}), signal:AbortSignal.timeout(20000)});
+  if (!r.ok) throw new Error("http " + r.status);
+  return r.json();
+}
+async function load(){
+  loadFailed = false; info = null; draw();
+  try {
+    const x = await rpc("public_booking_info"); if (!x || !x.today) throw new Error("empty");
+    info = x; today = x.today; if (month < today.slice(0,7)) month = today.slice(0,7);
+    blocked = {top:new Set(), bottom:new Set()};
+    for (const t of x.taken) for (let d = t.from, i = 0; d < t.to && i < 800; d = addDays(d, 1), i++) blocked[t.unit]?.add(d);
+    for (const u of ["top","bottom"]){ const p = priceOf(u); if (p){ $("#price-" + u).innerHTML = `<b>${tsh(p)}</b> a night`; $("#pp-" + u).textContent = tsh(p) + " a night"; } }
+    if (x.whatsapp){ $("#wa-link").href = "https://wa.me/" + x.whatsapp; $("#wa-row").hidden = false; }
+    if (!x.open){ $("#form").hidden = true; $("#bookintro").hidden = true; $("#closed").hidden = false; $("#closed").innerHTML = `<h3>Online booking is paused</h3><p>${x.whatsapp ? `<a href="https://wa.me/${esc(x.whatsapp)}" target="_blank" rel="noopener">Message us on WhatsApp</a> to ask about dates.` : "Please check again soon."}</p>`; }
+  } catch (e){ loadFailed = true; }
+  draw();
+}
+const MSG = {unit:["form","Choose a unit."], dates:["dates","Choose a check-in and check-out day."], taken:["dates","Someone has just booked those dates. The calendar is updated, so please choose others."],
+  min_nights:["dates","That stay is too short. Choose more nights."], guests:["guests","Each unit takes up to 4 guests."], name:["name","Enter your full name."], phone:["phone","Enter your number with the country code, like +255 712 345 678."],
+  email:["email","Check the email address, or leave it empty."], note:["note","Shorten your message to 600 characters."], closed:["form","Online booking is paused right now."], busy:["form","We’ve received several requests already. We’ll answer those first."]};
+function showErr(code){
+  const [f, m] = MSG[code] || ["form","We couldn’t send your request. Check your connection and try again."];
+  $("#e-" + f).textContent = m; const el = $("#" + f);
+  if (el && el.matches("input,select,textarea")){ el.setAttribute("aria-invalid","true"); el.setAttribute("aria-describedby","e-" + f); el.focus(); }
+  else if (f === "dates") $("#datepart").scrollIntoView({block:"start"});
+}
+$("#form").addEventListener("submit", async e => {
+  e.preventDefault();
+  document.querySelectorAll("#form .err").forEach(x => x.textContent = ""); document.querySelectorAll("#form [aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
+  const v = id => $("#" + id).value.trim();
+  if (!info) return showErr();
+  if (!from || !to) return showErr("dates");
+  if (v("name").length < 2) return showErr("name");
+  if (!/^\+?\d{9,15}$/.test(v("phone").replace(/[^\d+]/g, ""))) return showErr("phone");
+  if (v("email") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email"))) return showErr("email");
+  const b = $("#send"); b.disabled = true; b.textContent = "Sending…";
+  const q = {p_unit:unit, p_check_in:from, p_check_out:to, p_guests:+v("guests"), p_name:v("name"), p_phone:v("phone"), p_email:v("email"), p_note:v("note")};
+  try {
+    const r = await rpc("request_booking", q);
+    if (r.ok) finish(q, r); else { if (r.error === "taken"){ from = to = null; await load(); } showErr(r.error); }
+  } catch (x){ showErr(); }
+  b.disabled = false; b.textContent = "Send booking request";
+});
+function finish(q, r){
+  const n = between(q.p_check_in, q.p_check_out), u = UNITS[q.p_unit].name;
+  const text = `Hello, I sent a booking request on your website.\nReference: ${r.ref}\n${u}, ${long(q.p_check_in)} to ${long(q.p_check_out)} (${nightsTxt(n)})\nGuests: ${q.p_guests}\nName: ${q.p_name}`;
+  $("#done").innerHTML = `<h3 style="font-size:30px">Request sent</h3><p>${esc(u)}, ${long(q.p_check_in)} to ${long(q.p_check_out)}, ${nightsTxt(n)}${r.quoted ? `, ${tsh(r.quoted)}` : ""}.<br>Your reference is <b>${esc(r.ref)}</b>.</p><p>We’ll contact you on ${esc(q.p_phone)} to confirm. Your stay is booked once you hear from us.</p>
+    <div class="buy">${info.whatsapp ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(info.whatsapp)}?text=${encodeURIComponent(text)}">Send it on WhatsApp too</a>` : ""}<button type="button" class="btn line" id="again">Send another request</button></div>`;
+  $("#form").hidden = true; $("#bookintro").hidden = true; $("#done").hidden = false; $("#done").focus({preventScroll:true}); $("#book").scrollIntoView();
+}
+
+/* ---------- clicks ---------- */
+document.addEventListener("click", e => {
+  const el = e.target.closest("button"); if (!el) return; const d = el.dataset;
+  if (d.d) return pickDay(d.d);
+  if (d.choose){ setUnit(d.choose); return $("#book").scrollIntoView(); }
+  if (d.pic){ const [u, i] = d.pic.split("|"); lbU = u; lbI = +i; showPic(); return $("#lb").showModal(); }
+  if (d.tour){ const v = $("#v-" + d.tour); if (v.paused){ v.play(); el.textContent = "Pause"; } else { v.pause(); el.textContent = "Play the tour"; } return; }
+  if (el.id === "prev") return moveMonth(-1);
+  if (el.id === "next") return moveMonth(1);
+  if (el.id === "retry") return load();
+  if (el.id === "again"){ from = to = null; $("#done").hidden = true; $("#form").hidden = false; $("#bookintro").hidden = false; return load(); }
+});
+$("#pick").addEventListener("change", e => setUnit(e.target.value));
+$("#guests").addEventListener("change", draw);
+const want = new URLSearchParams(location.search).get("unit"); if (UNITS[want]) unit = want;
+setUnit(unit); load();
+</script>
+</body>
+</html>

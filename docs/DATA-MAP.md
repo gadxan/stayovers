@@ -20,5 +20,7 @@ Checked on 25 Nov 2026 against the live project. "Backed up" means it is in the 
 | 14 | Old claude.ai version of the app | claude.ai artifact database | 1 entry (8 Nov LUKU purchase) | ❌ | Legacy. Re-enter the entry, then stop using that page |
 | 15 | Things on staff phones / browsers | Browser memory only while the page is open | — | n/a | The app stores nothing permanently on devices (no local storage) |
 | 16 | Excel exports people download | Wherever they save them | — | n/a | These are copies, not the source |
+| 17 | Requests sent from the public booking site (name, phone, email, dates, message) | `public.booking_requests` | from 26 Dec 2026 | ✅ | Visitors can add requests but never read them |
+| 18 | Booking site settings (prices, WhatsApp number, on/off) | `public.booking_site` | 1 row | ✅ | |
 
 Nothing else stores Stayover data: there are no other databases, spreadsheets or servers.

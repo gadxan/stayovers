@@ -27,3 +27,6 @@ create policy "guest ids: owner deletes" on storage.objects
 do $$ begin
   alter publication supabase_realtime add table public.bookings, public.transactions, public.recurring;
 exception when others then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.booking_requests; -- missing in backups from before 26 Dec 2026
+exception when others then null; end $$;

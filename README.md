@@ -8,6 +8,7 @@ Income and operations tracker for two short-stay units (Bottom and Top) in Mikoc
 - Electricity: tokens bought, price per kWh, usage per guest
 - Recurring and one-off expenses, including payments that cover several months (e.g. rent paid every 4 months), which reports spread evenly across those months
 - Export to Excel
+- Public booking site at `/book` (`book/index.html`): photos, free dates and booking requests. Requests appear on the Bookings page, where the team accepts or declines them; prices, WhatsApp number and on/off are under Bookings → Booking site
 - Owner, manager and staff roles, enforced in the database (a manager sees profit & loss and all expenses but can’t manage the team)
 - Team page for owners: add people, change roles, reset passwords, disable or remove access (server function in `supabase/functions/team-admin`)
 

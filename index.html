@@ -366,8 +366,8 @@ legend{font-weight:600;font-size:13px;padding:0 6px}
 /* ---------- constants ---------- */
 const UNITS = {bottom:"Bottom unit", top:"Top unit"};
 const UNIT_SHORT = {bottom:"Bottom", top:"Top", shared:"Shared"};
-const SOURCES = {airbnb:"Airbnb", instagram:"Instagram", agent:"Agent", referral:"Referral", direct:"Direct / walk-in", other:"Other"};
-const SRC_COLOR = {airbnb:"#e0565b", instagram:"#a64bc7", agent:"#2f7fd1", referral:"#17904f", direct:"#8a7a5c", other:"#7d8b8d"};
+const SOURCES = {airbnb:"Airbnb", instagram:"Instagram", website:"Our website", agent:"Agent", referral:"Referral", direct:"Direct / walk-in", other:"Other"};
+const SRC_COLOR = {airbnb:"#e0565b", instagram:"#a64bc7", website:"#1d4f91", agent:"#2f7fd1", referral:"#17904f", direct:"#8a7a5c", other:"#7d8b8d"};
 const EXP = {rent:"Rent", salaries:"Salaries", cleaning:"Cleaning items", water:"Water bill", electricity:"Electricity (LUKU)", repairs:"Repairs & maintenance",
   garbage:"Garbage collection", marketing:"Marketing", fees:"Commission & platform fees", internet:"Internet & TV", supplies:"Furniture & supplies",
   transport:"Transport", taxes:"Licences & taxes", other:"Other expenses"};
@@ -866,8 +866,9 @@ function vBookings(){
   return `<section class="card" style="gap:18px" aria-label="Bookings">
     <header class="pl-head">
       <div class="pl-title"><span class="pl-badge">${ico("list")}</span><div><h2>Bookings</h2><span class="small muted">${all.length} ${all.length === 1 ? "stay" : "stays"} in ${esc(periodLabel())}</span></div></div>
-      ${S.canWrite ? `<div class="pl-tools"><button type="button" class="pl-btn primary" data-act="new-booking">${ico("plus")} Add booking</button></div>` : ""}
+      ${S.canWrite ? `<div class="pl-tools">${seesMoney() && REQ()?.ready ? `<button type="button" class="pl-btn" data-act="site-settings">Booking site</button>` : ""}<button type="button" class="pl-btn primary" data-act="new-booking">${ico("plus")} Add booking</button></div>` : ""}
     </header>
+    ${vRequests()}
     <div class="bk-filters"><div class="pl-chips" role="group" aria-label="Filter by unit">${unitChips}</div><div class="pl-chips" role="group" aria-label="Filter by source">${srcChips}</div></div>
     <div class="planner">
       <div class="bk-main">${groups.length ? groups.map(([k,label,list]) => `<section class="bk-group" aria-label="${label}"><div class="bk-gh"><h3>${label}</h3><span class="pl-count">${list.length}</span></div><ul class="pl-list bk-grid">${list.map(bkCard).join("")}</ul></section>`).join("")
@@ -880,6 +881,74 @@ function vBookings(){
       </aside>
     </div>
   </section>`;
+}
+
+/* ---------- requests from the public booking site (/book) ---------- */
+const RQ = {list:[], site:null, ready:false};
+let demoRQ = null;
+const REQ = () => S.demo ? demoRQ : RQ;
+const newReqs = () => (REQ()?.list || []).filter(q => q.status === "new");
+const waNumber = p => { const n = String(p || "").replace(/\D/g, ""); return n.startsWith("0") ? "255" + n.slice(1) : n; };
+async function loadRequests(){
+  if (!sb || !S.user) return;
+  const [a, b] = await Promise.all([sb.from("booking_requests").select("*").order("created_at", {ascending:false}).limit(200), sb.from("booking_site").select("*").eq("id", 1).maybeSingle()]);
+  if (a.error || b.error){ console.warn("load booking requests", a.error || b.error); return; }
+  RQ.list = a.data; RQ.site = b.data; RQ.ready = true;
+  if (!S.demo && S.loaded) render();
+}
+async function answerRequest(id, status, bookingId = null){
+  if (S.demo){ Object.assign(demoRQ.list.find(q => q.id === id), {status, booking_id:bookingId, handled_at:new Date().toISOString()}); return render(); }
+  const {data, error} = await sb.from("booking_requests").update({status, booking_id:bookingId}).eq("id", id).select("id");
+  if (error) throw error;
+  if (!data || !data.length) throw {code:"denied"};
+  H.log = null; await loadRequests();
+}
+function reqCard(q){
+  const n = daysBetween(q.check_in, q.check_out);
+  const clash = D().bookings.find(b => b.unit === q.unit && isDate(b.checkIn) && isDate(b.checkOut) && b.checkIn < q.check_out && q.check_in < b.checkOut);
+  const row = (i, l, v) => v ? `<div><dt>${ico(i,"xs")}<span class="sr">${l}</span></dt><dd>${v}</dd></div>` : "";
+  const hello = `Hello ${q.name}, thank you for your request to stay at Stay Over Mikocheni (${UNITS[q.unit]}, ${dLabelY(q.check_in)} to ${dLabelY(q.check_out)}, reference ${q.ref}).`;
+  return `<li class="pl-card"><div class="row" style="gap:6px"><span class="pl-tag ${q.unit}">${UNIT_SHORT[q.unit]}</span><span class="pl-tag stay">${esc(q.ref)}</span></div>
+    <h4>${esc(q.name)}</h4><div class="small muted">Sent ${dLabel(q.created_at.slice(0,10))}</div>
+    <dl class="pl-dl">${row("clock","Stay", `${dLabel(q.check_in)} → ${dLabel(q.check_out)} · ${n} ${n === 1 ? "night" : "nights"}`)}${row("users","Guests", q.guests + (q.guests === 1 ? " guest" : " guests"))}${row("phone","Phone", esc(q.phone))}${row("tag","Price shown", q.quoted ? tsh(q.quoted) : "")}</dl>
+    ${q.email ? `<div class="small muted" style="overflow-wrap:anywhere">${esc(q.email)}</div>` : ""}${q.note ? `<div class="small" style="overflow-wrap:anywhere">“${esc(q.note)}”</div>` : ""}
+    ${clash ? `<div class="warnbox">These dates overlap with ${esc(clash.guest || "another guest")} (${dLabel(clash.checkIn)} → ${dLabel(clash.checkOut)}).</div>` : ""}
+    <div class="row" style="margin-top:12px">${S.canWrite ? `<button type="button" class="pl-btn primary" data-req-accept="${q.id}">Accept</button>` : ""}<a class="pl-btn" style="text-decoration:none;color:inherit" href="https://wa.me/${waNumber(q.phone)}?text=${encodeURIComponent(hello)}" target="_blank" rel="noopener">WhatsApp</a>${S.canWrite ? `<button type="button" class="pl-btn" data-req-decline="${q.id}">Decline</button>` : ""}</div></li>`;
+}
+function vRequests(){
+  if (!REQ()?.ready) return "";
+  const nw = newReqs().sort((a,b) => a.created_at.localeCompare(b.created_at)), past = REQ().list.filter(q => q.status !== "new").sort((a,b) => (b.handled_at || "").localeCompare(a.handled_at || "")).slice(0,5);
+  if (!nw.length && !past.length) return "";
+  return `<section class="bk-group" aria-label="Booking requests"><div class="bk-gh"><h3>Requests from the website</h3><span class="pl-count">${nw.length}</span></div>
+    ${nw.length ? `<ul class="pl-list bk-grid">${nw.map(reqCard).join("")}</ul>` : `<p class="small muted" style="margin:0">No requests waiting.</p>`}
+    ${past.length ? `<details class="small" style="margin-top:10px"><summary class="muted">Answered lately</summary><ul style="list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px">${past.map(q => `<li class="row"><span>${esc(q.name)}, ${UNIT_SHORT[q.unit]}, ${dLabel(q.check_in)} → ${dLabel(q.check_out)}, ${esc(q.phone)}: <b>${q.status}</b></span>${q.status === "declined" && S.canWrite ? `<button type="button" class="btn sm" data-req-reopen="${q.id}">Reopen</button>` : ""}</li>`).join("")}</ul></details>` : ""}</section>`;
+}
+function siteForm(){
+  const v = REQ().site;
+  openSheet(`<form class="f" id="site-form"><div><span class="eyebrow">Website</span><h2>Booking site settings</h2></div>
+    <p class="hint" style="margin:0">Guests book at <a href="/book/" target="_blank" rel="noopener">${esc(location.host)}/book</a>. Leave a price empty and guests are told you’ll send it with your reply.</p>
+    <div class="fgrid">
+      ${fld("sp-bottom","Bottom unit, per night (TSh)", money("sp-bottom", v.price_bottom))}
+      ${fld("sp-top","Top unit, per night (TSh)", money("sp-top", v.price_top))}
+      ${fld("sp-min","Shortest stay (nights)", inp("sp-min", v.min_nights, 'inputmode="numeric" autocomplete="off"'), "1–30")}
+      ${fld("sp-wa","WhatsApp number for guests", inp("sp-wa", v.whatsapp ? "+" + v.whatsapp : "", 'inputmode="tel" autocomplete="off" placeholder="+255 7…"'), "Shown publicly on the site")}
+    </div>
+    <label class="row"><input type="checkbox" id="sp-open"${v.is_open ? " checked" : ""}> Accept booking requests</label>
+    ${sheetActions(false, "Save settings")}</form>`);
+}
+async function submitSite(f){
+  const g = id => f.querySelector("#" + id).value.trim(), pr = id => { const n = num(g(id)); return n > 0 ? n : null; };
+  const min = Math.round(num(g("sp-min")) || 1), wa = waNumber(g("sp-wa")) || null;
+  formError("");
+  if (min < 1 || min > 30) return formError("The shortest stay must be between 1 and 30 nights.");
+  if (wa && !/^\d{9,15}$/.test(wa)) return formError("Enter the WhatsApp number with its country code, like +255 712 345 678.");
+  const row = {price_bottom: pr("sp-bottom"), price_top: pr("sp-top"), min_nights: min, whatsapp: wa, is_open: f.querySelector("#sp-open").checked};
+  const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
+  try {
+    if (S.demo){ Object.assign(demoRQ.site, row); render(); }
+    else { const {data, error} = await sb.from("booking_site").update(row).eq("id", 1).select("id"); if (error) throw error; if (!data.length) throw {code:"denied"}; H.log = null; await loadRequests(); }
+    closeSheet(true); toast("Booking site updated");
+  } catch (e){ btn.disabled = false; formError(errText(e)); }
 }
 
 function vMoney(){
@@ -986,6 +1055,7 @@ function render(){
   for (const p of ["day","week","month","year"]) $("#p-" + p).setAttribute("aria-pressed", S.period === p);
   if (!viewAllowed(S.view)) S.view = seesMoney() ? "overview" : "calendar";
   document.querySelectorAll("#tabs button").forEach(b => { b.hidden = !viewAllowed(b.dataset.view); if (b.dataset.view === S.view) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+  { const n = newReqs().length; document.querySelector('#tabs [data-view="bookings"]').innerHTML = "Bookings" + (n ? ` <span class="pl-count" aria-label="${n} new ${n === 1 ? "request" : "requests"}">${n}</span>` : ""); }
   $("#export-btn").hidden = !seesMoney();
   $("#account").hidden = !S.user || S.demo;
   $("#who").textContent = S.user ? (S.name || S.user.email) + " · " + (ROLE_LABEL[S.role] || "Staff") : "";
@@ -1040,7 +1110,7 @@ function pwSheet(first){
 function bookingForm(id, preset = {}){
   const b = id ? D().bookings.find(x => x.id === id) : null;
   const ci = preset.checkIn || today;
-  const v = b || {unit: preset.unit || "bottom", source:"airbnb", checkIn: ci, checkOut: addDays(ci,2), guests:1, idType:"passport"};
+  const v = b || {unit:"bottom", source:"airbnb", guests:1, idType:"passport", checkOut: addDays(ci,2), ...preset, checkIn: ci};
   FS = {docs: (b && b.idDocs ? b.idDocs.slice() : []), added:[], removed:[], uploading:0, bookingId: id || newId()};
   const canUpload = S.demo || !!sb;
   openSheet(`<form class="f" id="form" data-kind="bookings" data-id="${esc(FS.bookingId)}" data-edit="${b ? "1" : ""}">
@@ -1241,8 +1311,10 @@ async function submitForm(f){
   data.createdAt = existing?.createdAt || new Date().toISOString();
   data.updatedAt = new Date().toISOString();
   const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
+  const reqId = kind === "bookings" && FS ? FS.requestId : null;
   try {
     await save(kind, id, data);
+    if (reqId) await answerRequest(reqId, "accepted", id).catch(e => console.warn("mark request", e));
     if (FS && FS.removed.length) removeFiles(FS.removed, id);
     closeSheet(true);
     toast(existing ? "Saved" : kind === "bookings" ? "Booking added" : kind === "recurring" ? "Recurring cost added" : "Entry saved");
@@ -1416,6 +1488,17 @@ document.addEventListener("click", async ev => {
   if (d.restore){ const [coll, id] = d.restore.split("|"); el.disabled = true; try { await restoreRow(coll, id); toast("Restored"); } catch (e){ el.disabled = false; toast(errText(e)); } return; }
   if (d.logFilter){ H.filter = d.logFilter; return render(); }
   if (d.day){ if (!seesMoney()) return; S.period = "day"; S.anchor = d.day; S.view = "overview"; render(); window.scrollTo(0,0); return; }
+  if (d.reqAccept){
+    const q = REQ().list.find(x => x.id === d.reqAccept); if (!q) return;
+    bookingForm(null, {unit:q.unit, source:"website", guest:q.name, phone:q.phone, checkIn:q.check_in, checkOut:q.check_out, guests:q.guests,
+      notes:[`Website request ${q.ref}.`, q.quoted ? `Price shown: ${tsh(q.quoted)}.` : "", q.email ? `Email: ${q.email}.` : "", q.note || ""].filter(Boolean).join(" ")});
+    FS.requestId = q.id; return;
+  }
+  if (d.reqDecline){
+    if (!el.classList.contains("armed")){ el.classList.add("armed"); el.textContent = "Tap again to decline"; setTimeout(() => { if (el.isConnected){ el.classList.remove("armed"); el.textContent = "Decline"; } }, 4000); return; }
+    el.disabled = true; try { await answerRequest(d.reqDecline, "declined"); toast("Declined. Let the guest know on WhatsApp or by phone."); } catch (e){ el.disabled = false; toast(errText(e)); } return;
+  }
+  if (d.reqReopen){ el.disabled = true; try { await answerRequest(d.reqReopen, "new"); toast("Request reopened"); } catch (e){ el.disabled = false; toast(errText(e)); } return; }
   if (d.bkUnit){ S.filt.unit = d.bkUnit; return render(); }
   if (d.bkSrc){ S.filt.source = d.bkSrc; return render(); }
   if (d.calDay) return calSelect(d.calDay);
@@ -1430,11 +1513,12 @@ document.addEventListener("click", async ev => {
   if (d.editRec) return recForm(d.editRec);
   switch (d.act){
     case "new-booking": return bookingForm();
+    case "site-settings": return siteForm();
     case "new-tx": return txForm(null, {type: d.type, cat: d.cat});
     case "new-rec": return recForm();
     case "close": return closeSheet();
     case "export": return exportExcel(el);
-    case "demo-on": demoData = makeDemo(); demoTrash = {bookings:[], transactions:[], recurring:[]}; S.demo = true; resetTeam(); H.log = null; showApp(); return render();
+    case "demo-on": demoData = makeDemo(); demoRQ = makeDemoRequests(); demoTrash = {bookings:[], transactions:[], recurring:[]}; S.demo = true; resetTeam(); H.log = null; showApp(); return render();
     case "demo-off": S.demo = false; demoData = null; resetTeam(); H.log = null; if (!S.user) return showAuth(); return render();
     case "history-reload": H.log = null; H.error = ""; return render();
     case "team-add": return teamAddSheet();
@@ -1470,6 +1554,7 @@ document.addEventListener("submit", ev => {
   if (ev.target.id === "pw-form") return savePassword(ev.target);
   if (ev.target.id === "team-add-form") return submitTeamAdd(ev.target);
   if (ev.target.id === "team-edit-form") return submitTeamEdit(ev.target);
+  if (ev.target.id === "site-form") return submitSite(ev.target);
   submitForm(ev.target);
 });
 document.addEventListener("input", ev => { if (ev.target.closest("#form")){ updBooking(); updTx(); } });
@@ -1494,6 +1579,10 @@ function openFromLink(){
 }
 
 /* ---------- sample data (in memory only) ---------- */
+function makeDemoRequests(){
+  const mk = (i, unit, a, n, guests, name, phone, note) => ({id:"demo-q" + i, ref:"SODEMO" + i, unit, check_in:addDays(today, a), check_out:addDays(today, a + n), guests, name, phone, email:null, note, quoted:null, status:"new", booking_id:null, handled_at:null, created_at:new Date(Date.now() - i*36e5).toISOString()});
+  return {ready:true, site:{is_open:true, price_bottom:null, price_top:null, min_nights:1, whatsapp:null}, list:[mk(1,"top",40,3,2,"Rehema D.","+255 700 000 001","We arrive around 16:00."), mk(2,"bottom",45,2,4,"Carlos V.","+255 700 000 002",null)]};
+}
 function makeDemo(){
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pick = a => a[Math.floor(rnd()*a.length)];
@@ -1688,7 +1777,7 @@ async function loadHistory(){
 }
 const FIELD = {guest:"Guest", phone:"Phone", unit:"Unit", source:"Source", checkIn:"Check-in", checkOut:"Check-out", amount:"Amount", fees:"Fees", guests:"Guests",
   idType:"ID type", idNumber:"ID number", idDocs:"ID files", meterStart:"Meter in", meterTopup:"Top-up", meterEnd:"Meter out", notes:"Notes", origin:"From", agent:"Agent",
-  type:"Type", category:"Category", date:"Date", note:"Note", kwh:"kWh", day:"Day", role:"Role", full_name:"Name", removed_at:"Removed"};
+  type:"Type", category:"Category", date:"Date", note:"Note", kwh:"kWh", day:"Day", role:"Role", full_name:"Name", removed_at:"Removed", status:"Answer", price_bottom:"Bottom price", price_top:"Top price", min_nights:"Shortest stay", whatsapp:"WhatsApp", is_open:"Accepting requests"};
 function fmtVal(k, v){
   if (v == null || v === "") return "—";
   if (k === "amount" || k === "fees") return tsh(v);
@@ -1704,6 +1793,8 @@ function describeRecord(table, rec){
   if (table === "transactions") return `${d.type === "income" ? "Money in" : "Expense"} · ${EXP[d.category] || INC[d.category] || d.category || ""} · ${tsh(d.amount)}${d.date ? " · " + dLabel(d.date) : ""}`;
   if (table === "recurring") return `Recurring cost · ${EXP[d.category] || d.category || ""} · ${tsh(d.amount)}`;
   if (table === "profiles") return `Team member · ${rec && rec.full_name || ""}`;
+  if (table === "booking_requests") return `Website request · ${d.name || ""} · ${UNIT_SHORT[d.unit] || ""} ${dLabel(d.check_in)} → ${dLabel(d.check_out)}`;
+  if (table === "booking_site") return "Booking site settings";
   if (table === "team") return `Team · ${d.email || ""}`;
   return table;
 }
@@ -1795,10 +1886,12 @@ async function start(user){
     S.demo = false; S.loaded = false;
     showApp(); render();
     await Promise.all(COLLS.map(t => fetchAll(t).then(rows => setRows(t, rows)).catch(e => console.warn("load " + t, e))));
+    await loadRequests().catch(e => console.warn("load requests", e));
     S.loaded = true; render(); openFromLink();
     let pending = {};
     channel = sb.channel("stayover-live");
     for (const t of COLLS) channel.on("postgres_changes", {event:"*", schema:"public", table:t}, () => { clearTimeout(pending[t]); pending[t] = setTimeout(() => refresh(t), 400); });
+    if (RQ.ready) channel.on("postgres_changes", {event:"*", schema:"public", table:"booking_requests"}, () => { clearTimeout(pending.rq); pending.rq = setTimeout(() => loadRequests().catch(() => {}), 400); });
     channel.subscribe();
     if (S.needPw) pwSheet(true);
   })();
@@ -1808,6 +1901,7 @@ function signedOut(){
   if (channel && sb) sb.removeChannel(channel); channel = null;
   S.user = null; S.role = null; S.loaded = false; closeSheet(true); resetTeam();
   for (const t of COLLS){ live[t] = []; trash[t] = []; }
+  RQ.list = []; RQ.site = null; RQ.ready = false;
   H.log = null;
   for (const k in urlCache) delete urlCache[k];
   if (!S.demo) showAuth("You’re signed out.");
