@@ -119,15 +119,22 @@ export function makeHandler({ env, fetch, later }: Deps) {
 
   async function webhook(req: Request) {
     const raw = await req.text(), ts = req.headers.get("x-webhook-timestamp") || "", sig = (req.headers.get("x-webhook-signature") || "").toLowerCase();
-    if (raw.length > 100000 || !/^\d{9,13}$/.test(ts) || !/^[0-9a-f]{64}$/.test(sig) || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return json({ error: "refused" }, 401);
+    // says why a message was refused, with shapes and lengths only: never the message, the signature or the secret
+    const refuse = (why: string) => { console.warn("webhook refused:", why); return json({ error: "refused" }, 401); };
+    if (raw.length > 100000) return refuse("too long");
+    if (!/^\d{9,13}$/.test(ts)) return refuse(`timestamp has another form (${ts.length} characters)`);
+    if (!/^[0-9a-f]{64}$/.test(sig)) return refuse(`signature has another form (${sig.length} characters)`);
+    const age = Math.round(Date.now() / 1000 - Number(ts) / (ts.length > 11 ? 1000 : 1));
+    if (Math.abs(age) > 300) return refuse(`timestamp is ${age} seconds old`);
     const te = new TextEncoder(), bytes = Uint8Array.from(sig.match(/../g)!, (h) => parseInt(h, 16));
-    let good = false;
+    let good = false; const tried: string[] = [];
     for (const name of ["SNIPPE_WEBHOOK_SECRET", "SNIPPE_TEST_WEBHOOK_SECRET"]) {
-      const secret = env(name); if (!secret) continue;
+      const secret = (env(name) || "").trim(); if (!secret) continue;
+      tried.push(`${name}: ${secret.length} characters, ${secret.startsWith("whsec_") ? "starts" : "does not start"} with whsec_`);
       const k = await crypto.subtle.importKey("raw", te.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
       if (await crypto.subtle.verify("HMAC", k, bytes, te.encode(ts + "." + raw))) good = true; // compares in constant time
     }
-    if (!good) return json({ error: "refused" }, 401);
+    if (!good) return refuse("signature does not match. " + (tried.join("; ") || "no secret is set"));
     let e: Row; try { e = JSON.parse(raw); } catch { return json({ error: "bad request" }, 400); }
     if (String(e.type || e.event || "").startsWith("payment.")) {
       const d = e.data || e, sess = String(d.session_reference || "").slice(0, 80);
