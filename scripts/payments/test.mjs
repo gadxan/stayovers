@@ -53,6 +53,27 @@ try {
   s1.amount = 1050000; w.down = true;
   ok(await send(hook(paid(a.id))) === 503, "Snippe out of reach: ask for the message again"); w.down = false;
 
+  // a message we cannot verify is refused, but makes us ask Snippe ourselves
+  const u1 = await post(stay(300, 301, { unit: "bottom" })), us = session(u1.url), uref = u1.url.split("/").pop();
+  const again = () => q("update booking_payments set checked_at = null where id = $1", [u1.id]);
+  const bookedU = async () => (await web()).filter((x) => x.data.checkIn === D(300)).length;
+  const lie = { ...paid("x"), data: { session_reference: uref, status: "completed", amount: { value: 1 }, settlement: { fees: { value: 99999 } } } };
+  ok(await send(hook(lie, "wrong")) === 401 && await bookedU() === 0, "a forged 'paid' message books nothing");
+  us.status = "completed";
+  await q("update booking_payments set checked_at = now() where id = $1", [u1.id]); await send(hook(lie, "wrong"));
+  ok(await bookedU() === 0, "unverified messages close together do not ask Snippe again");
+  await again();
+  ok(await send(hook(lie, "wrong")) === 401 && await bookedU() === 1, "really paid: booked after asking Snippe, although the signature was wrong");
+  const uv = (await web()).find((x) => x.data.checkIn === D(300))?.data;
+  ok(uv?.amount === 350000 && uv?.fees === 0, "nothing from an unverified message is written down", JSON.stringify(uv));
+  ok(await send(new Request("https://x/stay-pay/webhook", { method: "POST", body: JSON.stringify({ data: { session_reference: "nobody" } }) })) === 401, "unknown payment refused");
+  await q("delete from bookings where data->>'checkIn' = $1", [D(300)]);
+
+  const other = { type: "payout.completed", data: {} }, hex = "00ff".repeat(16), was = env.SNIPPE_WEBHOOK_SECRET;
+  env.SNIPPE_WEBHOOK_SECRET = "whsec_" + hex;
+  ok(await send(hook(other, hex)) === 200 && await send(hook(other, Buffer.from(hex, "hex"))) === 200 && await send(hook(other, "00ff")) === 401, "the secret also counts without its prefix, as text or bytes; another key does not");
+  env.SNIPPE_WEBHOOK_SECRET = was;
+
   // phones that asked for alerts
   const people = (await q("insert into auth.users (email) values ('owner@example.com'), ('gone@example.com') returning id")).map((x) => x.id);
   await q("insert into profiles (id, role) values ($1, 'owner'), ($2, 'staff') on conflict (id) do update set role = excluded.role", people);

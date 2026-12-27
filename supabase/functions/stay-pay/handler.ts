@@ -9,8 +9,10 @@
 // Security:
 //  - Deployed with verify_jwt = false: guests, Snippe and the widget have no login.
 //  - The price is worked out in the database, never taken from the browser.
-//  - A message from Snippe must carry a valid signature, and even then it is only a hint: a stay is booked
-//    only after we have asked Snippe ourselves, with our key, and it says that our payment page was paid in full.
+//  - A message from Snippe is only a hint, signed or not: a stay is booked only after we have asked Snippe
+//    ourselves, with our key, and it says that our payment page was paid in full. A message without a valid
+//    signature is refused, and nothing in it is used except which payment to ask about (at most every 4 seconds,
+//    as the guest's own page can do too).
 //  - The Snippe keys are Supabase secrets. They are never written to a log or sent to a browser.
 import { newVapid, send, type Sub, type Vapid } from "./push.ts";
 
@@ -120,8 +122,14 @@ export function makeHandler({ env, fetch, later }: Deps) {
   async function webhook(req: Request) {
     const raw = await req.text(), ts = req.headers.get("x-webhook-timestamp") || "", sig = (req.headers.get("x-webhook-signature") || "").toLowerCase();
     // says why a message was refused, with shapes and lengths only: never the message, the signature or the secret
-    const refuse = (why: string) => { console.warn("webhook refused:", why); return json({ error: "refused" }, 401); };
-    if (raw.length > 100000) return refuse("too long");
+    const refuse = async (why: string) => {
+      console.warn("webhook refused:", why);
+      let ref: unknown; try { ref = JSON.parse(raw)?.data?.session_reference; } catch { /* not a message of theirs */ }
+      const id = typeof ref === "string" && ref.length <= 80 ? await rpc("payment_id", { p_reference: ref }) : null;
+      if (id) await sweep(id, "4 seconds");
+      return json({ error: "refused" }, 401);
+    };
+    if (raw.length > 100000) { console.warn("webhook refused: too long"); return json({ error: "refused" }, 401); }
     if (!/^\d{9,13}$/.test(ts)) return refuse(`timestamp has another form (${ts.length} characters)`);
     if (!/^[0-9a-f]{64}$/.test(sig)) return refuse(`signature has another form (${sig.length} characters)`);
     const age = Math.round(Date.now() / 1000 - Number(ts) / (ts.length > 11 ? 1000 : 1));
@@ -131,8 +139,13 @@ export function makeHandler({ env, fetch, later }: Deps) {
     for (const name of ["SNIPPE_WEBHOOK_SECRET", "SNIPPE_TEST_WEBHOOK_SECRET"]) {
       const secret = (env(name) || "").trim(); if (!secret) continue;
       tried.push(`${name}: ${secret.length} characters, ${secret.startsWith("whsec_") ? "starts" : "does not start"} with whsec_`);
-      const k = await crypto.subtle.importKey("raw", te.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-      if (await crypto.subtle.verify("HMAC", k, bytes, te.encode(ts + "." + raw))) good = true; // compares in constant time
+      // the documented form of the key first, then the same secret without its prefix, as text and as bytes
+      const bare = secret.replace(/^whsec_/, ""), forms: [string, Uint8Array][] = [["whole", te.encode(secret)], ["no prefix", te.encode(bare)]];
+      if (/^([0-9a-f]{2})+$/i.test(bare)) forms.push(["bytes", Uint8Array.from(bare.match(/../g)!, (h) => parseInt(h, 16))]);
+      for (const [form, key] of forms) {
+        const k = await crypto.subtle.importKey("raw", key as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+        if (await crypto.subtle.verify("HMAC", k, bytes, te.encode(ts + "." + raw))) { good = true; console.log("webhook accepted:", name, form); } // compares in constant time
+      }
     }
     if (!good) return refuse("signature does not match. " + (tried.join("; ") || "no secret is set"));
     let e: Row; try { e = JSON.parse(raw); } catch { return json({ error: "bad request" }, 400); }
