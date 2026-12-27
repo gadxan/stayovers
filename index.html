@@ -1971,12 +1971,13 @@ document.addEventListener("change", ev => {
 });
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== S.view){ S.view = h; render(); } openFromLink(); });
 // Shortcut links (used by the phone widget): #add=booking, #add=expense, #add=income, #add=luku
-// open that form once the records have loaded. Signed-out visitors sign in first; the link waits.
+// (#add=text goes to the text box on the Today page) open that form once the records have loaded. Signed-out visitors sign in first; the link waits.
 function openFromLink(){
-  const m = /^#add=(booking|expense|income|luku)$/.exec(location.hash);
+  const m = /^#add=(booking|expense|income|luku|text)$/.exec(location.hash);
   if (!m || !(S.loaded || S.demo) || !S.canWrite) return;
   history.replaceState(null, "", location.pathname + location.search);
-  if (m[1] === "booking") bookingForm();
+  if (m[1] === "text"){ if ($("#overlay")) closeSheet(); S.view = "today"; render(); const box = $("#quick-today"); box.scrollIntoView({block:"center"}); box.focus({preventScroll:true}); }
+  else if (m[1] === "booking") bookingForm();
   else txForm(null, m[1] === "income" ? {type: "income"} : m[1] === "luku" ? {type: "expense", cat: "electricity"} : {type: "expense"});
 }
 
