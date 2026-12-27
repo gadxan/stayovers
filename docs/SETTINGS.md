@@ -15,6 +15,8 @@ Use this to rebuild everything from nothing. **Secret values are never written h
 | Database structure | `supabase/schema.sql`, then every file in `supabase/migrations/` in date order |
 | After a restore into a new project | run `supabase/after-restore.sql` |
 | Edge Function | `team-admin` from `supabase/functions/team-admin`, **verify JWT = off** (it checks the owner itself) |
+| Edge Function | `stay-pay` from `supabase/functions/stay-pay`, **verify JWT = off** (it checks Snippe's signature, and asks Snippe itself before it books) |
+| Edge Function secrets | `SNIPPE_API_KEY` and `SNIPPE_WEBHOOK_SECRET` (live). Only while testing: `SNIPPE_TEST_API_KEY` and `SNIPPE_TEST_WEBHOOK_SECRET`. Optional: `SITE_URL` when the web address changes; `SNIPPE_QR` = `on` once Snippe has switched on QR for the account. Values are in Snippe's dashboard (Developer → Integrations → Settings, and API Keys) |
 | Auth → Email | Email sign-in on; **"Allow new users to sign up" = off** |
 | Auth → URL Configuration | Site URL and Redirect URLs = the Vercel address (and any custom domain) |
 | Storage | private bucket `guest-ids`, 20 MB limit, JPG/PNG/WEBP/HEIC/PDF (created by the SQL above) |

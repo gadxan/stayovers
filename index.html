@@ -7,6 +7,12 @@
 <title>Stayover Mikocheni</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icons/app-180.png">
+<link rel="icon" type="image/png" href="/icons/app-192.png">
+<meta name="apple-mobile-web-app-title" content="Stayover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d161c" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Italiana&display=swap">
@@ -403,6 +409,7 @@ legend{font-weight:600;font-size:15px;padding:0 6px}
     <button type="button" data-view="team">Team</button>
     <button type="button" data-view="history">History</button>
     <button type="button" data-act="site-settings" id="site-btn">Booking site settings</button>
+    <button type="button" data-act="alerts" id="alerts-btn">Phone alerts</button>
     <a href="/book" target="_blank" rel="noopener">Open the guest booking site</a>
     <div id="account" hidden><hr><button type="button" data-act="set-pw">Set password</button><button type="button" data-act="signout">Sign out</button></div>
   </div>
@@ -1010,7 +1017,7 @@ function vBookings(){
 const RQ = {list:[], site:null, ready:false};
 let demoRQ = null;
 const REQ = () => S.demo ? demoRQ : RQ;
-const newReqs = () => (REQ()?.list || []).filter(q => q.status === "new");
+const newReqs = () => (REQ()?.list || []).filter(q => q.status === "new" || q.status === "clash"); // clash: paid online, but the dates were taken meanwhile
 const waNumber = p => { const n = String(p || "").replace(/\D/g, ""); return n.startsWith("0") ? "255" + n.slice(1) : n; };
 async function loadRequests(){
   if (!sb || !S.user) return;
@@ -1031,16 +1038,18 @@ function reqCard(q){
   const clash = D().bookings.find(b => b.unit === q.unit && isDate(b.checkIn) && isDate(b.checkOut) && b.checkIn < q.check_out && q.check_in < b.checkOut);
   const row = (i, l, v) => v ? `<div><dt>${ico(i,"xs")}<span class="sr">${l}</span></dt><dd>${v}</dd></div>` : "";
   const hello = `Hello ${q.name}, thank you for your request to stay at Stay Over Mikocheni (${UNITS[q.unit]}, ${dLabelY(q.check_in)} to ${dLabelY(q.check_out)}, reference ${q.ref}).`;
+  const paid = q.status === "clash";
   return `<li class="pl-card"><div class="row" style="gap:6px"><span class="pl-tag ${q.unit}">${UNIT_SHORT[q.unit]}</span><span class="pl-tag stay">${esc(q.ref)}</span></div>
     <h4>${esc(q.name)}</h4><div class="small muted">Sent ${dLabel(q.created_at.slice(0,10))}</div>
-    <dl class="pl-dl">${row("clock","Stay", `${dLabel(q.check_in)} → ${dLabel(q.check_out)} · ${n} ${n === 1 ? "night" : "nights"}`)}${row("users","Guests", q.guests + (q.guests === 1 ? " guest" : " guests"))}${row("phone","Phone", esc(q.phone))}${row("tag","Price shown", q.quoted ? tsh(q.quoted) : "")}</dl>
+    <dl class="pl-dl">${row("clock","Stay", `${dLabel(q.check_in)} → ${dLabel(q.check_out)} · ${n} ${n === 1 ? "night" : "nights"}`)}${row("users","Guests", q.guests + (q.guests === 1 ? " guest" : " guests"))}${row("phone","Phone", esc(q.phone))}${row("tag", paid ? "Amount" : "Price shown", q.quoted ? (paid ? "Paid " : "") + tsh(q.quoted) : "")}</dl>
     ${q.email ? `<div class="small muted" style="overflow-wrap:anywhere">${esc(q.email)}</div>` : ""}${q.note ? `<div class="small" style="overflow-wrap:anywhere">“${esc(q.note)}”</div>` : ""}
+    ${paid ? `<div class="warnbox" style="margin:10px 0">This guest has paid, but the dates were already taken. Agree on other dates and tap “Book other dates”, or send the money back in Snippe and tap “Refunded”.</div>` : ""}
     ${clash ? `<div class="warnbox">These dates overlap with ${esc(clash.guest || "another guest")} (${dLabel(clash.checkIn)} → ${dLabel(clash.checkOut)}).</div>` : ""}
-    <div class="row" style="margin-top:12px">${S.canWrite ? `<button type="button" class="pl-btn primary" data-req-accept="${q.id}">Accept</button>` : ""}<a class="pl-btn" style="text-decoration:none;color:inherit" href="https://wa.me/${waNumber(q.phone)}?text=${encodeURIComponent(hello)}" target="_blank" rel="noopener">WhatsApp</a>${S.canWrite ? `<button type="button" class="pl-btn" data-req-decline="${q.id}">Decline</button>` : ""}</div></li>`;
+    <div class="row" style="margin-top:12px">${S.canWrite ? `<button type="button" class="pl-btn primary" data-req-accept="${q.id}">${paid ? "Book other dates" : "Accept"}</button>` : ""}<a class="pl-btn" style="text-decoration:none;color:inherit" href="https://wa.me/${waNumber(q.phone)}?text=${encodeURIComponent(hello)}" target="_blank" rel="noopener">WhatsApp</a>${S.canWrite ? `<button type="button" class="pl-btn" data-req-decline="${q.id}" data-word="${paid ? "Refunded" : "Decline"}">${paid ? "Refunded" : "Decline"}</button>` : ""}</div></li>`;
 }
 function vRequests(){
   if (!REQ()?.ready) return "";
-  const nw = newReqs().sort((a,b) => a.created_at.localeCompare(b.created_at)), past = REQ().list.filter(q => q.status !== "new").sort((a,b) => (b.handled_at || "").localeCompare(a.handled_at || "")).slice(0,5);
+  const nw = newReqs().sort((a,b) => a.created_at.localeCompare(b.created_at)), past = REQ().list.filter(q => q.status === "accepted" || q.status === "declined").sort((a,b) => (b.handled_at || "").localeCompare(a.handled_at || "")).slice(0,5);
   if (!nw.length && !past.length) return "";
   return `<section class="bk-group" aria-label="Booking requests"><div class="bk-gh"><h3>Requests from the website</h3><span class="pl-count">${nw.length}</span></div>
     ${nw.length ? `<ul class="pl-list bk-grid">${nw.map(reqCard).join("")}</ul>` : `<p class="small muted" style="margin:0">No requests waiting.</p>`}
@@ -1056,7 +1065,8 @@ function siteForm(){
       ${fld("sp-min","Shortest stay (nights)", inp("sp-min", v.min_nights, 'inputmode="numeric" autocomplete="off"'), "1–30")}
       ${fld("sp-wa","WhatsApp number for guests", inp("sp-wa", v.whatsapp ? "+" + v.whatsapp : "", 'inputmode="tel" autocomplete="off" placeholder="+255 7…"'), "Shown publicly on the site")}
     </div>
-    <label class="row"><input type="checkbox" id="sp-open"${v.is_open ? " checked" : ""}> Accept booking requests</label>
+    <label class="row"><input type="checkbox" id="sp-open"${v.is_open ? " checked" : ""}> Accept bookings on the website</label>
+    ${"pay_online" in v ? `<label class="row"><input type="checkbox" id="sp-pay"${v.pay_online ? " checked" : ""}> Guests pay online and are booked at once</label><p class="hint" style="margin:0">They pay the full amount through Snippe. When this is off, they send a request and pay nothing. Keep the calendar complete: add Airbnb stays as soon as they come in.</p>` : ""}
     ${sheetActions(false, "Save settings")}</form>`);
 }
 async function submitSite(f){
@@ -1066,6 +1076,8 @@ async function submitSite(f){
   if (min < 1 || min > 30) return formError("The shortest stay must be between 1 and 30 nights.");
   if (wa && !/^\d{9,15}$/.test(wa)) return formError("Enter the WhatsApp number with its country code, like +255 712 345 678.");
   const row = {price_bottom: pr("sp-bottom"), price_top: pr("sp-top"), min_nights: min, whatsapp: wa, is_open: f.querySelector("#sp-open").checked};
+  if (f.querySelector("#sp-pay")) row.pay_online = f.querySelector("#sp-pay").checked;
+  if (row.pay_online && !(row.price_bottom && row.price_top)) return formError("Set a price for both homes before guests can pay online.");
   const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
   try {
     if (S.demo){ Object.assign(demoRQ.site, row); render(); }
@@ -1187,7 +1199,7 @@ function render(){
   $("#add-btn").hidden = !S.canWrite;
   $("#site-btn").hidden = !(S.canWrite && seesMoney() && REQ()?.ready);
   $("#export-btn").hidden = !seesMoney();
-  $("#account").hidden = !S.user || S.demo;
+  $("#account").hidden = $("#alerts-btn").hidden = !S.user || S.demo;
   $("#who").textContent = S.user ? (S.name || S.user.email) + " · " + (ROLE_LABEL[S.role] || "Staff") : "Sample data";
   $("#initial").textContent = ((S.user && (S.name || S.user.email)) || "S").trim().charAt(0).toUpperCase();
   let ban = "";
@@ -1888,13 +1900,13 @@ document.addEventListener("click", async ev => {
   if (d.day){ if (!seesMoney()) return; S.period = "day"; S.anchor = d.day; S.view = "overview"; render(); window.scrollTo(0,0); return; }
   if (d.reqAccept){
     const q = REQ().list.find(x => x.id === d.reqAccept); if (!q) return;
-    bookingForm(null, {unit:q.unit, source:"website", guest:q.name, phone:q.phone, checkIn:q.check_in, checkOut:q.check_out, guests:q.guests,
+    bookingForm(null, {unit:q.unit, source:"website", guest:q.name, phone:q.phone, ...(q.status === "clash" ? {amount:q.quoted} : {}), checkIn:q.check_in, checkOut:q.check_out, guests:q.guests,
       notes:[`Website request ${q.ref}.`, q.quoted ? `Price shown: ${tsh(q.quoted)}.` : "", q.email ? `Email: ${q.email}.` : "", q.note || ""].filter(Boolean).join(" ")});
     FS.requestId = q.id; return;
   }
   if (d.reqDecline){
-    if (!el.classList.contains("armed")){ el.classList.add("armed"); el.textContent = "Tap again to decline"; setTimeout(() => { if (el.isConnected){ el.classList.remove("armed"); el.textContent = "Decline"; } }, 4000); return; }
-    el.disabled = true; try { await answerRequest(d.reqDecline, "declined"); toast("Declined. Let the guest know on WhatsApp or by phone."); } catch (e){ el.disabled = false; toast(errText(e)); } return;
+    if (!el.classList.contains("armed")){ el.classList.add("armed"); el.textContent = d.word === "Refunded" ? "Tap again: money sent back" : "Tap again to decline"; setTimeout(() => { if (el.isConnected){ el.classList.remove("armed"); el.textContent = d.word; } }, 4000); return; }
+    el.disabled = true; try { await answerRequest(d.reqDecline, "declined"); toast(d.word === "Refunded" ? "Closed as refunded" : "Declined. Let the guest know on WhatsApp or by phone."); } catch (e){ el.disabled = false; toast(errText(e)); } return;
   }
   if (d.reqReopen){ el.disabled = true; try { await answerRequest(d.reqReopen, "new"); toast("Request reopened"); } catch (e){ el.disabled = false; toast(errText(e)); } return; }
   if (d.bkUnit){ S.filt.unit = d.bkUnit; return render(); }
@@ -1912,6 +1924,9 @@ document.addEventListener("click", async ev => {
   switch (d.act){
     case "new-booking": return bookingForm();
     case "site-settings": return siteForm();
+    case "alerts": return alertsSheet();
+    case "alerts-on": return alertsOn(el);
+    case "alerts-off": el.disabled = true; await alertsOff().catch(() => {}); return alertsSheet();
     case "new-tx": return txForm(null, {type: d.type, cat: d.cat});
     case "luku-expense": { const t = $("#quick").value; closeSheet(); return txForm(null, {type:"expense", cat:"electricity", luku:t}); }
     case "new-rec": return recForm();
@@ -1926,7 +1941,7 @@ document.addEventListener("click", async ev => {
     case "magic": return authLink("magic");
     case "forgot": return authLink("forgot");
     case "set-pw": return pwSheet(false);
-    case "signout": if (sb) await sb.auth.signOut(); return;
+    case "signout": if (sb){ await alertsOff().catch(() => {}); await sb.auth.signOut(); } return;
     case "post-rec": el.disabled = true; if (S.view === "today") S.anchor = today; try { await postRecurring(); } catch(e){ toast(errText(e)); el.disabled = false; } return;
     case "delete": {
       if (!el.classList.contains("armed")){ el.classList.add("armed"); el.textContent = "Tap again to delete"; setTimeout(() => { if (el.isConnected){ el.classList.remove("armed"); el.textContent = "Delete"; } }, 4000); return; }
@@ -1984,7 +1999,7 @@ function openFromLink(){
 /* ---------- sample data (in memory only) ---------- */
 function makeDemoRequests(){
   const mk = (i, unit, a, n, guests, name, phone, note) => ({id:"demo-q" + i, ref:"SODEMO" + i, unit, check_in:addDays(today, a), check_out:addDays(today, a + n), guests, name, phone, email:null, note, quoted:null, status:"new", booking_id:null, handled_at:null, created_at:new Date(Date.now() - i*36e5).toISOString()});
-  return {ready:true, site:{is_open:true, price_bottom:null, price_top:null, min_nights:1, whatsapp:null}, list:[mk(1,"top",40,3,2,"Rehema D.","+255 700 000 001","We arrive around 16:00."), mk(2,"bottom",45,2,4,"Carlos V.","+255 700 000 002",null)]};
+  return {ready:true, site:{is_open:true, pay_online:false, price_bottom:null, price_top:null, min_nights:1, whatsapp:null}, list:[mk(1,"top",40,3,2,"Rehema D.","+255 700 000 001","We arrive around 16:00."), mk(2,"bottom",45,2,4,"Carlos V.","+255 700 000 002",null)]};
 }
 function makeDemo(){
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -2180,7 +2195,7 @@ async function loadHistory(){
 }
 const FIELD = {guest:"Guest", phone:"Phone", unit:"Unit", source:"Source", checkIn:"Check-in", checkOut:"Check-out", amount:"Amount", fees:"Fees", guests:"Guests",
   idType:"ID type", idNumber:"ID number", idDocs:"ID files", meterStart:"Meter in", meterTopup:"Top-up", meterEnd:"Meter out", notes:"Notes", origin:"From", agent:"Agent",
-  type:"Type", category:"Category", date:"Date", note:"Note", kwh:"kWh", day:"Day", role:"Role", full_name:"Name", removed_at:"Removed", status:"Answer", price_bottom:"Bottom price", price_top:"Top price", min_nights:"Shortest stay", whatsapp:"WhatsApp", is_open:"Accepting requests"};
+  type:"Type", category:"Category", date:"Date", note:"Note", kwh:"kWh", day:"Day", role:"Role", full_name:"Name", removed_at:"Removed", status:"Answer", price_bottom:"Bottom price", price_top:"Top price", min_nights:"Shortest stay", whatsapp:"WhatsApp", pay_online:"Pay online", is_open:"Accepting requests"};
 function fmtVal(k, v){
   if (v == null || v === "") return "—";
   if (k === "amount" || k === "fees") return tsh(v);
@@ -2198,6 +2213,7 @@ function describeRecord(table, rec){
   if (table === "profiles") return `Team member · ${rec && rec.full_name || ""}`;
   if (table === "booking_requests") return `Website request · ${d.name || ""} · ${UNIT_SHORT[d.unit] || ""} ${dLabel(d.check_in)} → ${dLabel(d.check_out)}`;
   if (table === "booking_site") return "Booking site settings";
+  if (table === "booking_payments") return `Online payment · ${tsh(d.amount)}`;
   if (table === "team") return `Team · ${d.email || ""}`;
   return table;
 }
@@ -2275,6 +2291,38 @@ async function savePassword(f){
   btn.disabled = false;
   if (error) return formError(/different|same/i.test(error.message) ? "Choose a password different from your old one." : "Couldn’t save the password. Try again.");
   S.needPw = false; closeSheet(true); toast("Password saved");
+}
+
+/* ---------- alerts on this phone ---------- */
+let pushKey = null;
+const pushReady = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const thisPhone = async () => pushReady() ? (await (await navigator.serviceWorker.getRegistration("/"))?.pushManager.getSubscription()) || null : null;
+async function alertsSheet(){
+  const wrap = (body, btn = "") => openSheet(`<div class="f"><div><span class="eyebrow">This phone</span><h2>Phone alerts</h2></div>${body}<div id="form-err"></div><div class="sheet-actions"><div class="row">${btn}<button type="button" class="btn ghost" data-act="close">Close</button></div></div></div>`);
+  if (!pushReady()) return wrap(`<p style="margin:0">On an iPhone, alerts work only from the Home Screen:</p><ol style="margin:0;padding-left:22px;display:grid;gap:6px"><li>Open this page in Safari.</li><li>Tap Share, then “Add to Home Screen”.</li><li>Open Stayover from the new icon and sign in.</li><li>Open Menu, then “Phone alerts”, and turn them on.</li></ol>`);
+  if (Notification.permission === "denied") return wrap(`<div class="warnbox">Notifications are blocked for Stayover on this phone. Turn them on in the phone’s Settings, under Notifications, then come back here.</div>`);
+  const sub = await thisPhone(), on = sub && (await sb.from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint)).data?.length;
+  if (on) return wrap(`<div class="okbox">Alerts are on. This phone shows a message when a guest books and pays online.</div>`, `<button type="button" class="btn" data-act="alerts-off">Turn off</button>`);
+  wrap(`<p style="margin:0">Get a message on this phone when a guest books and pays online. It shows the home, the dates and the amount, never the guest’s name.</p>`, `<button type="button" class="btn primary" data-act="alerts-on">Turn on alerts</button>`);
+  if (!pushKey) sb.functions.invoke("stay-pay", {body:{action:"push-key"}}).then(r => { pushKey = r.data?.key || null; }).catch(() => {}); // fetched now, since the phone only asks right after a tap
+}
+async function alertsOn(el){
+  el.disabled = true;
+  try {
+    if (await Notification.requestPermission() !== "granted") return alertsSheet();
+    if (!pushKey) pushKey = (await sb.functions.invoke("stay-pay", {body:{action:"push-key"}})).data?.key;
+    if (!pushKey) throw new Error("no key");
+    await navigator.serviceWorker.register("/sw.js"); const reg = await navigator.serviceWorker.ready;
+    const add = async () => { const s = (await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:pushKey})).toJSON(); return (await sb.from("push_subscriptions").insert({endpoint:s.endpoint, p256dh:s.keys.p256dh, auth:s.keys.auth})).error; };
+    let bad = await add();
+    if (bad){ await (await reg.pushManager.getSubscription())?.unsubscribe(); bad = await add(); } // left over from another login on this phone
+    if (bad) throw bad;
+    toast("Alerts are on"); alertsSheet();
+  } catch (e){ console.warn("alerts", e); el.disabled = false; formError("Couldn’t turn on alerts. Check your connection and try again."); }
+}
+async function alertsOff(){
+  const s = await thisPhone(); if (!s) return;
+  await sb.from("push_subscriptions").delete().eq("endpoint", s.endpoint); await s.unsubscribe();
 }
 
 let starting = null, channel = null;

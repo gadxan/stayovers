@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Stay Over Mikocheni: two furnished homes to book in Dar es Salaam</title>
-<meta name="description" content="Two furnished two-bedroom homes in one house in Mikocheni, Dar es Salaam. See photos, check free dates and send a booking request.">
+<meta name="description" content="Two furnished two-bedroom homes in one house in Mikocheni, Dar es Salaam. See photos, check free dates and book online.">
 <meta property="og:title" content="Stay Over Mikocheni">
 <meta property="og:description" content="Two furnished two-bedroom homes in one house in Mikocheni, Dar es Salaam. Check free dates and book.">
 <meta property="og:image" content="https://stayovers-two.vercel.app/book/media/share.jpg">
@@ -334,7 +334,7 @@ dialog::backdrop{background:#081218a6}
       <a class="floor t" data-u="top" href="/book?unit=top" data-go="top"><b>Top unit<small>With the balcony</small></b></a>
       <a class="floor b" data-u="bottom" href="/book?unit=bottom" data-go="bottom"><b>Bottom unit<small>Ground floor</small></b></a>
     </div>
-    <div><h2>Both homes are in this house</h2><p>It’s in Mikocheni B, Dar es Salaam, with free parking inside the gate. Book one floor, or send a request for each if you’re a bigger group.</p><p>We send directions when your stay is confirmed.</p></div>
+    <div><h2>Both homes are in this house</h2><p>It’s in Mikocheni B, Dar es Salaam, with free parking inside the gate. Book one floor, or book each one if you’re a bigger group.</p><p>We send directions when your stay is confirmed.</p></div>
   </div></section>
 </div>
 
@@ -365,7 +365,7 @@ dialog::backdrop{background:#081218a6}
       <div class="wide"><label for="note">Anything we should know? <span>(optional)</span></label><textarea id="note" maxlength="600" placeholder="Arrival time, children, a photo shoot…"></textarea><p class="err" id="e-note"></p></div>
     </div>
     <div class="trip" id="trip"></div>
-    <div class="send"><p class="soft">Nothing to pay now. Your dates are booked once we confirm them. We only use your details to answer this request.</p><button class="btn" type="submit" id="send">Send booking request</button><p class="err" id="e-form" role="alert"></p></div>
+    <div class="send"><p class="soft" id="send-note"></p><button class="btn" type="submit" id="send">Send booking request</button><p class="err" id="e-form" role="alert"></p></div>
   </form>
   <div class="done" id="done" tabindex="-1" hidden></div>
 </dialog>
@@ -481,6 +481,8 @@ $("#lb").addEventListener("touchend", e => { if (touchX === null) return; const 
 function wall(){ const x = UNITS[unit]; $("#wl-h").textContent = x.name + " photos"; $("#wl").innerHTML = x.pics.map(([k, alt], i) => `<li><button type="button" data-pic="${unit}|${i}" aria-label="Enlarge photo: ${esc(alt)}">${img(unit, i, "(max-width:760px) 50vw, 450px")}</button></li>`).join(""); $("#wall").showModal(); $("#wall").scrollTop = 0; }
 
 /* ---------- dates ---------- */
+const TEST = new URLSearchParams(location.search).has("testpay"); // Snippe's test mode: works only while the test key is set on the server
+const canPay = u => !!(info && priceOf(u) && (info.payOnline || TEST)), verb = u => canPay(u) ? "Book and pay" : "Request to book";
 const priceOf = u => info && +info.prices[u] || 0;
 const minN = () => info ? info.minNights : 1;
 const inPlay = () => unit ? [unit] : BOTH; // on the page with both homes a day counts as free if either home is
@@ -522,12 +524,12 @@ function draw(){
       el.querySelector(".cost").innerHTML = !info ? "" : !p ? "Ask for the price" : n && free ? `<b>${tsh(p*n)}</b> for ${nightsTxt(n)}` : `<b>${tsh(p)}</b> a night`; }
     return;
   }
-  const p = priceOf(unit), open = !info || info.open, label = n ? "Request to book" : from ? "Choose check-out" : "Choose dates";
+  const p = priceOf(unit), open = !info || info.open, label = n ? verb(unit) : from ? "Choose check-out" : "Choose dates";
   $("#when-h").textContent = n ? `${nightsTxt(n)} in the ${UNITS[unit].name.toLowerCase()}` : "Choose your dates";
   $("#c-price").innerHTML = p ? `<b>${tsh(p)}</b> a night` : info ? "We’ll send the price with our reply" : "&nbsp;";
   $("#c-in").textContent = from ? short(from) : "Add date"; $("#c-out").textContent = to ? short(to) : "Add date";
   $("#c-sums").innerHTML = sums(p, n); $("#c-btn").textContent = $("#f-btn").textContent = label; $("#c-btn").hidden = $("#f-btn").hidden = !open;
-  $("#f-txt").innerHTML = (p ? n ? `<b>${tsh(p*n)}</b>` : `<b>${tsh(p)}</b> a night` : "<b>Price on request</b>") + `<small>${n ? `${fmt(from, {day:"numeric", month:"short"})} – ${fmt(to, {day:"numeric", month:"short"})}` : "Nothing to pay now"}</small>`;
+  $("#f-txt").innerHTML = (p ? n ? `<b>${tsh(p*n)}</b>` : `<b>${tsh(p)}</b> a night` : "<b>Price on request</b>") + `<small>${n ? `${fmt(from, {day:"numeric", month:"short"})} – ${fmt(to, {day:"numeric", month:"short"})}` : canPay(unit) ? "Pay by mobile money" : "Nothing to pay now"}</small>`;
 }
 const sums = (p, n) => p && n ? `<div><span>${tsh(p)} × ${nightsTxt(n)}</span><span>${tsh(p*n)}</span></div><div class="tot"><span>Total</span><span>${tsh(p*n)}</span></div>` : "";
 function pickDay(d){
@@ -553,6 +555,11 @@ async function rpc(name, body){
   if (!r.ok) throw new Error("http " + r.status);
   return r.json();
 }
+async function pay(body){
+  const c = window.STAYOVER_CONFIG, r = await fetch(`${c.supabaseUrl}/functions/v1/stay-pay`, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body), signal:AbortSignal.timeout(45000)});
+  if (!r.ok) throw new Error("http " + r.status);
+  return r.json();
+}
 async function load(){
   loadFailed = false; info = null; draw();
   try {
@@ -571,11 +578,15 @@ function reserve(){
   if (!from || !to){ $("#when").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"}); return refocus(); }
   const x = UNITS[unit], n = between(from, to), p = priceOf(unit);
   $("#trip").innerHTML = `<div class="h"><img src="${src(unit, "living", 640)}" alt=""><span><b>${x.name}</b><br><span class="soft">Mikocheni, Dar es Salaam</span></span></div><div class="sums"><div><span class="soft">Check in</span><span>${short(from)}</span></div><div><span class="soft">Check out</span><span>${short(to)}</span></div><div><span class="soft">Guests</span><span>${guests}</span></div></div>${p ? `<div class="sums" style="margin:0">${sums(p, n)}</div>` : `<p class="soft" style="font-size:15px;margin-top:10px">We’ll send the price for ${nightsTxt(n)} with our reply.</p>`}`;
-  clearErrs(); $("#form").hidden = false; $("#done").hidden = true; $("#rq-h").textContent = "Request to book"; $("#req").showModal(); $("#req").scrollTop = 0;
+  clearErrs(); $("#form").hidden = false; $("#done").hidden = true; $("#rq-h").textContent = verb(unit); $("#send").textContent = sendLabel();
+  $("#send-note").textContent = canPay(unit) ? `${TEST ? "TEST MODE: no money moves and no booking is made. " : ""}You pay ${tsh(p*n)} by mobile money on Snippe’s secure page. Your stay is booked as soon as the payment goes through. We hold these dates for 30 minutes while you pay.` : "Nothing to pay now. Your dates are booked once we confirm them. We only use your details to answer this request.";
+  $("#req").showModal(); $("#req").scrollTop = 0;
 }
-const MSG = {unit:["form","Choose a unit."], dates:["dates","Choose a check-in and check-out day."], taken:["dates","Someone has just booked those dates. The calendar is updated, so please choose others."],
+const sendLabel = () => canPay(unit) ? "Continue to payment" : "Send booking request";
+const MSG = {pay:["form","We couldn’t open the payment page. Nothing was charged. Please try again in a minute."], price:["form","The price for this home isn’t set yet. Please try again later."],
+  unit:["form","Choose a unit."], dates:["dates","Choose a check-in and check-out day."], taken:["dates","Someone has just booked those dates. The calendar is updated, so please choose others."],
   min_nights:["dates","That stay is too short. Choose more nights."], guests:["form","Each unit takes up to 4 guests."], name:["name","Enter your full name."], phone:["phone","Enter your number with the country code, like +255 712 345 678."],
-  email:["email","Check the email address, or leave it empty."], note:["note","Shorten your message to 600 characters."], closed:["form","Online booking is paused right now."], busy:["form","We’ve received several requests already. We’ll answer those first."]};
+  email:["email","Check the email address, or leave it empty."], note:["note","Shorten your message to 600 characters."], closed:["form","Online booking is paused right now."], busy:["form","You already have bookings waiting. Finish or cancel those first, or try again in 30 minutes."]};
 const clearErrs = () => { $$("#form .err").forEach(x => x.textContent = ""); $$("#form [aria-invalid]").forEach(x => x.removeAttribute("aria-invalid")); };
 function showErr(code){
   const [f, m] = MSG[code] || ["form","We couldn’t send your request. Check your connection and try again."];
@@ -591,14 +602,21 @@ $("#form").addEventListener("submit", async e => {
   if (v("name").length < 2) return showErr("name");
   if (!/^\+?\d{9,15}$/.test(v("phone").replace(/[^\d+]/g, ""))) return showErr("phone");
   if (v("email") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email"))) return showErr("email");
-  const b = $("#send"); b.disabled = true; b.textContent = "Sending…";
+  const b = $("#send"); b.disabled = true; b.textContent = canPay(unit) ? "Opening the payment page…" : "Sending…";
   const q = {p_unit:unit, p_check_in:from, p_check_out:to, p_guests:guests, p_name:v("name"), p_phone:v("phone"), p_email:v("email"), p_note:v("note")};
   try {
+    if (canPay(unit)){
+      const r = await pay({action:"start", test:TEST, unit, checkIn:from, checkOut:to, guests, name:q.p_name, phone:q.p_phone, email:q.p_email, note:q.p_note});
+      if (r.ok) return location.assign(r.url); // the button stays off while the page changes
+      if (r.error === "taken"){ from = to = null; await load(); }
+      showErr(r.error); b.disabled = false; b.textContent = sendLabel(); return;
+    }
     const r = await rpc("request_booking", q);
     if (r.ok) finish(q, r); else { if (r.error === "taken"){ from = to = null; await load(); } showErr(r.error); }
   } catch (x){ showErr(); }
-  b.disabled = false; b.textContent = "Send booking request";
+  b.disabled = false; b.textContent = sendLabel();
 });
+addEventListener("pageshow", e => { if (e.persisted){ $("#send").disabled = false; $("#send").textContent = sendLabel(); load(); } }); // back from the payment page
 function finish(q, r){
   const n = between(q.p_check_in, q.p_check_out), u = UNITS[q.p_unit].name;
   const text = `Hello, I sent a booking request on your website.\nReference: ${r.ref}\n${u}, ${long(q.p_check_in)} to ${long(q.p_check_out)} (${nightsTxt(n)})\nGuests: ${q.p_guests}\nName: ${q.p_name}`;
@@ -607,6 +625,33 @@ function finish(q, r){
   $("#rq-h").textContent = "Request sent"; $("#form").hidden = true; $("#done").hidden = false; $("#req").scrollTop = 0; $("#done").focus({preventScroll:true});
   from = to = null; draw();
 }
+
+/* ---------- back from the payment page ---------- */
+// Coming back proves nothing: the server asks Snippe whether the stay is paid.
+const backId = new URLSearchParams(location.search).get("booking");
+let backTries = 0;
+async function back(){
+  let r = null; try { r = await pay({action:"status", id:backId}); } catch (e){ /* shown below */ }
+  const box = $("#done"), first = !$("#req").open;
+  if (!first && box.hidden) return; // the guest has moved on
+  const wa = (label, text) => info?.whatsapp ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(info.whatsapp)}?text=${encodeURIComponent(text)}">${label}</a>` : "";
+  const stay = r?.unit ? `${UNITS[r.unit].name}, ${long(r.checkIn)} to ${long(r.checkOut)}, ${nightsTxt(between(r.checkIn, r.checkOut))}` : "", hello = r?.ref ? `Hello, my booking reference is ${r.ref}. ${stay}.` : "Hello, I have a question about my booking.";
+  const again = `<button type="button" class="btn line" data-act="again">Check again</button>`, close = `<button type="button" class="btn line" data-close>Done</button>`;
+  const waiting = !r || r.state === "unpaid";
+  const [head, title, text, acts, tick] = !r ? ["Your payment", "We couldn’t check your payment", "Check your connection and try again. If you have paid, your booking is safe.", again]
+    : r.state === "accepted" ? ["Booked", "You’re booked", `${stay}. Paid ${tsh(r.amount)}.<br>Your reference is <b>${esc(r.ref)}</b>. Take a screenshot of this page.</p><p>We’ll contact you with directions before you arrive.`, wa("Message us on WhatsApp", hello) + close, 1]
+    : r.state === "clash" ? ["Your payment", "We need to talk to you", `We received your ${tsh(r.amount)}, but these dates were taken just before your payment arrived. We’ll contact you to offer other dates or your money back.<br>Your reference is <b>${esc(r.ref)}</b>.`, wa("Message us on WhatsApp", hello) + close]
+    : r.state === "test" ? ["Test payment", "The test payment worked", `${stay}. No money moved and no booking was made.`, close, 1]
+    : r.state === "ended" ? ["Your payment", "This payment wasn’t finished", `${stay}. The dates are not booked. If you did pay, tap “Check again” in a minute.`, again + wa("Message us on WhatsApp", hello) + close]
+    : r.state === "unpaid" ? ["Your payment", "Waiting for your payment", `${stay}, ${tsh(r.amount)}. If you have entered your PIN, this page changes by itself in a moment.`, (r.url ? `<a class="btn" href="${esc(r.url)}">Go back to payment</a>` : "") + again]
+    : ["Your payment", "We can’t find this booking", "Check the link, or message us and we’ll look for it.", wa("Message us on WhatsApp", hello) + close];
+  document.body.dataset.u = r?.unit || document.body.dataset.u;
+  $("#rq-h").textContent = head; box.innerHTML = `${tick ? `<span class="tick">${ico("ok")}</span>` : ""}<h2>${title}</h2><p role="status">${text}</p><div>${acts}</div>`;
+  $("#form").hidden = true; box.hidden = false;
+  if (first){ $("#req").showModal(); box.focus({preventScroll:true}); }
+  if (waiting && ++backTries < 60) setTimeout(() => { if ($("#req").open && !box.hidden) back(); }, 5000);
+}
+$("#req").addEventListener("close", () => { if (new URLSearchParams(location.search).has("booking")){ history.replaceState(null, "", location.pathname); route(false); load(); } });
 
 /* ---------- clicks ---------- */
 async function share(el){
@@ -630,12 +675,13 @@ document.addEventListener("click", e => {
     case "when": $("#when").scrollIntoView(); return refocus();
     case "reserve": return reserve();
     case "retry": return load();
+    case "again": backTries = 0; return back();
     case "wall": return wall();
     case "tour": return tour(el);
     case "share": return share(el);
   }
 });
-route(false); load();
+route(false); load().then(() => { if (backId) back(); });
 </script>
 </body>
 </html>

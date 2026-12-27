@@ -21,6 +21,10 @@ Checked on 25 Nov 2026 against the live project. "Backed up" means it is in the 
 | 15 | Things on staff phones / browsers | Browser memory only while the page is open | — | n/a | The app stores nothing permanently on devices (no local storage) |
 | 16 | Excel exports people download | Wherever they save them | — | n/a | These are copies, not the source |
 | 17 | Requests sent from the public booking site (name, phone, email, dates, message) | `public.booking_requests` | from 26 Dec 2026 | ✅ | Visitors can add requests but never read them |
-| 18 | Booking site settings (prices, WhatsApp number, on/off) | `public.booking_site` | 1 row | ✅ | |
+| 18 | Booking site settings (prices, WhatsApp number, on/off, online payment on/off) | `public.booking_site` | 1 row | ✅ | |
+| 19 | Online payments (amount, fee, Snippe reference, status) | `public.booking_payments` | from 27 Dec 2026 | ✅ | Only the server writes it; owner and managers read it. Card and mobile-money details stay with Snippe |
+| 20 | Phones that get alerts | `public.push_subscriptions` | from 27 Dec 2026 | ✅ | One row per phone; removed when alerts are turned off |
+| 21 | The key that signs phone alerts | `public.server_keys` | 1 row | ✅ | Made by the server itself; nobody can read it through the app. If it is lost, people turn alerts on again |
+| 22 | Payment function | Supabase Edge Function `stay-pay` | — | Code in GitHub | Redeploy from `supabase/functions/stay-pay` |
 
 Nothing else stores Stayover data: there are no other databases, spreadsheets or servers.
