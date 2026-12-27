@@ -63,7 +63,8 @@ try {
   await q("update booking_payments set checked_at = now() where id = $1", [u1.id]); await send(hook(lie, "wrong"));
   ok(await bookedU() === 0, "unverified messages close together do not ask Snippe again");
   await again();
-  ok(await send(hook(lie, "wrong")) === 401 && await bookedU() === 1, "really paid: booked after asking Snippe, although the signature was wrong");
+  const strange = { event: "payment.completed", status: "completed", something: { else: 1 } }; // a layout we do not know
+  ok(await send(hook(strange, "wrong")) === 401 && await bookedU() === 1, "really paid: booked after asking Snippe, although the signature was wrong");
   const uv = (await web()).find((x) => x.data.checkIn === D(300))?.data;
   ok(uv?.amount === 350000 && uv?.fees === 0, "nothing from an unverified message is written down", JSON.stringify(uv));
   ok(await send(new Request("https://x/stay-pay/webhook", { method: "POST", body: JSON.stringify({ data: { session_reference: "nobody" } }) })) === 401, "unknown payment refused");

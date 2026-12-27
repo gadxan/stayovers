@@ -11,8 +11,8 @@
 //  - The price is worked out in the database, never taken from the browser.
 //  - A message from Snippe is only a hint, signed or not: a stay is booked only after we have asked Snippe
 //    ourselves, with our key, and it says that our payment page was paid in full. A message without a valid
-//    signature is refused, and nothing in it is used except which payment to ask about (at most every 4 seconds,
-//    as the guest's own page can do too).
+//    signature is refused and nothing in it is used: it only makes us ask Snippe about the payments that are
+//    still open (each at most every 10 seconds), as the phone widget does too.
 //  - The Snippe keys are Supabase secrets. They are never written to a log or sent to a browser.
 import { newVapid, send, type Sub, type Vapid } from "./push.ts";
 
@@ -124,9 +124,11 @@ export function makeHandler({ env, fetch, later }: Deps) {
     // says why a message was refused, with shapes and lengths only: never the message, the signature or the secret
     const refuse = async (why: string) => {
       console.warn("webhook refused:", why);
-      let ref: unknown; try { ref = JSON.parse(raw)?.data?.session_reference; } catch { /* not a message of theirs */ }
-      const id = typeof ref === "string" && ref.length <= 80 ? await rpc("payment_id", { p_reference: ref }) : null;
-      if (id) await sweep(id, "4 seconds");
+      try { // the names of its fields, to see which layout Snippe used
+        const m = JSON.parse(raw), names = (o: Row) => Object.keys(o || {}).filter((k) => /^\w{1,30}$/.test(k)).slice(0, 30).join(" ");
+        console.warn("fields:", names(m), "| data:", names(m?.data), "| metadata:", names(m?.data?.metadata || m?.metadata));
+      } catch { /* not a message of theirs */ }
+      await sweep(null, "10 seconds");
       return json({ error: "refused" }, 401);
     };
     if (raw.length > 100000) { console.warn("webhook refused: too long"); return json({ error: "refused" }, 401); }
@@ -144,7 +146,9 @@ export function makeHandler({ env, fetch, later }: Deps) {
       if (/^([0-9a-f]{2})+$/i.test(bare)) forms.push(["bytes", Uint8Array.from(bare.match(/../g)!, (h) => parseInt(h, 16))]);
       for (const [form, key] of forms) {
         const k = await crypto.subtle.importKey("raw", key as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-        if (await crypto.subtle.verify("HMAC", k, bytes, te.encode(ts + "." + raw))) { good = true; console.log("webhook accepted:", name, form); } // compares in constant time
+        // over "time.message" as documented, or over the message alone; an old message sent again changes nothing
+        for (const [over, text] of [["time and message", ts + "." + raw], ["message", raw]])
+          if (await crypto.subtle.verify("HMAC", k, bytes, te.encode(text))) { good = true; console.log("webhook accepted:", name, form, over); } // compares in constant time
       }
     }
     if (!good) return refuse("signature does not match. " + (tried.join("; ") || "no secret is set"));
