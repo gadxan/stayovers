@@ -325,6 +325,16 @@ form.f{display:flex;flex-direction:column;gap:14px}
 fieldset{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px 14px;margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
 legend{font-weight:600;font-size:15px;padding:0 6px}
 .hint{font-size:14px;color:var(--muted)}
+.fld.quick{background:var(--sunk);border-radius:var(--r);padding:14px;gap:8px}
+.fld.quick textarea{min-height:88px}
+.quick textarea::placeholder,.quick-card textarea::placeholder{color:var(--muted);opacity:1}
+#quick-said:focus{outline:none}
+.warn-t{color:var(--warn);font-weight:600}
+.quick-card{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:end;background:var(--sunk);border-radius:var(--r);padding:18px}
+.quick-card label{grid-column:1/-1;font-weight:600}
+.quick-card textarea{width:100%;min-height:68px;padding:10px 12px;font-size:16px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);resize:vertical}
+.quick-card .btn{min-height:46px;justify-content:center}
+@media (max-width:640px){.quick-card{grid-template-columns:1fr;padding:14px}}
 .calc{background:var(--sunk);border-radius:8px;padding:9px 12px;font-size:14px}
 .warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:9px 12px;font-size:14px}
 .infobox{background:var(--bg-2, rgba(127,127,127,.1));border-radius:8px;padding:9px 12px;font-size:14px}
@@ -501,7 +511,7 @@ const urlCache = {};   // path -> {u: signed url, t: time fetched}
 const assetUrl = d => d.url || (urlCache[d.path] && urlCache[d.path].u) || "";
 
 /* ---------- state ---------- */
-const S = { view:"today", todayTab:null, period:"month", anchor: today, demo:false, loaded:false, canWrite:true, user:null, role:null, name:"",
+const S = { view:"today", todayTab:null, period:"month", draft:"", anchor: today, demo:false, loaded:false, canWrite:true, user:null, role:null, name:"",
   filt:{unit:"all", source:"all"}, txFilt:"all", needPw:false, calSel:null, calHide:{bottom:false, top:false} };
 const live = { bookings:[], transactions:[], recurring:[] };
 const trash = { bookings:[], transactions:[], recurring:[] };      // Recently deleted (30 days)
@@ -712,6 +722,9 @@ function vToday(){
   const cur = tabs.find(t => t[0] === S.todayTab) || tabs.find(t => t[2].length) || tabs[2];
   const none = {out:"Nobody checks out today.", in:"Nobody checks in today.", stay:"Nobody is part-way through a stay.", soon:"No arrivals in the next 7 days.", later:"Nothing booked after the next 7 days."}[cur[0]];
   return welcome() + `<header><h1>${title}</h1><div class="muted" style="margin-top:6px">${WD_LONG[dow(today)]} ${longDate(today)}</div></header>
+    ${S.canWrite ? `<form id="quick-form" class="quick-card"><label for="quick-today">Write a booking in your own words</label>
+      <textarea id="quick-today" rows="2" autocomplete="off" placeholder="${QUICK_EG}">${esc(S.draft)}</textarea>
+      <button type="submit" class="btn primary">Fill in the booking</button></form>` : ""}
     ${reqs.length ? `<section class="sec" aria-label="Booking requests"><h2>${reqs.length} ${reqs.length === 1 ? "request" : "requests"} from the website</h2><ul class="pl-list bk-grid">${reqs.map(reqCard).join("")}</ul></section>` : ""}
     <section class="homes" aria-label="Homes tonight">${home("bottom")}${home("top")}</section>
     <section class="sec" aria-label="Stays"><h2>Stays</h2><div class="pl-chips" role="group" aria-label="Which stays">${tabs.map(([k,l,a]) => `<button type="button" class="pl-chip pick" data-today-tab="${k}" aria-pressed="${k === cur[0]}">${l} (${a.length})</button>`).join("")}</div>
@@ -1183,7 +1196,9 @@ function render(){
   if (S.view === "team" && !T.list && !T.loading && !T.error) loadTeam();
   if (S.view === "history" && !H.log && !H.loading && !H.error) loadHistory();
   const v = {today:vToday, overview:vOverview, calendar:vCalendar, bookings:vBookings, money:vMoney, electricity:vElectricity, recurring:vRecurring, team:vTeam, history:vHistory, mine:vMine}[S.view] || vToday;
+  const typing = document.activeElement?.id === "quick-today" ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   $("#view").innerHTML = v();
+  if (typing && $("#quick-today")){ $("#quick-today").focus({preventScroll:true}); $("#quick-today").setSelectionRange(...typing); }   // new records can arrive while someone types
 }
 
 /* ---------- forms ---------- */
@@ -1193,11 +1208,190 @@ const fld = (id, label, input, hint) => `<div class="fld"><label for="${id}">${l
 const inp = (id, v, attrs = "") => `<input id="${id}" name="${id}" value="${esc(v ?? "")}" ${attrs}>`;
 const money = (id, v) => inp(id, v, 'inputmode="decimal" autocomplete="off" placeholder="0"');
 
+/* ---------- a booking written in plain words ---------- */
+// Reads text such as "Asha Mohamed, Top, 3 to 6 Jan, 2 guests, 120k a night, 0712 345 678" (English or
+// Swahili) into the fields of the booking form. It runs here in the browser; the text is sent nowhere.
+// Whatever it does not understand goes into the notes, so nothing typed is lost.
+const readBooking = (() => {
+  const NUMS = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,moja:1,mmoja:1,mbili:2,wawili:2,tatu:3,watatu:3,nne:4,wanne:4,tano:5,watano:5,sita:6,saba:7,nane:8,wanane:8,tisa:9,kumi:10};
+  const N = "(\\d{1,3}|" + Object.keys(NUMS).join("|") + ")";
+  const n = s => NUMS[String(s).toLowerCase()] || +s;
+  const MON = "(jan(?:uar[yi])?|feb(?:ruar[yi])?|mar(?:ch)?|machi|apr(?:ili?)?|may|mei|june?|juni|july?|julai|aug(?:ust)?|agosti|sept?(?:ember|emba)?|oct(?:ober)?|okt(?:oba)?|nov(?:ember|emba)?|dec(?:ember)?|des(?:emba)?)\\.?";
+  const monthOf = s => { const k = s.toLowerCase().slice(0,3); return {jan:1,feb:2,mar:3,mac:3,apr:4,may:5,mei:5,jun:6,jul:7,aug:8,ago:8,sep:9,oct:10,okt:10,nov:11,dec:12,des:12}[k]; };
+  const WDAYS = {sunday:0,sun:0,jumapili:0,monday:1,mon:1,jumatatu:1,tuesday:2,tues:2,tue:2,jumanne:2,wednesday:3,wed:3,jumatano:3,thursday:4,thurs:4,thur:4,thu:4,alhamisi:4,friday:5,fri:5,ijumaa:5,saturday:6,sat:6,jumamosi:6};
+  const SEP = "\\s*(?:-|to|until|till|through|mpaka|hadi)\\s*(?:the\\s+|tarehe\\s+)?";
+  const DAY = "(0?[1-9]|[12]\\d|3[01])(?:st|nd|rd|th)?";
+  const YEAR = "(?:,?\\s*(20\\d\\d)(?!\\d))?";
+  const COUNTRIES = "tanzania|kenya|uganda|rwanda|burundi|congo|drc|zambia|malawi|mozambique|south africa|nigeria|ghana|ethiopia|egypt|zimbabwe|botswana|namibia|somalia|sudan|india|china|japan|uae|dubai|oman|qatar|saudi arabia|turkey|uk|england|scotland|ireland|germany|france|italy|spain|netherlands|belgium|switzerland|sweden|norway|denmark|finland|poland|russia|usa|america|canada|brazil|australia|new zealand|zanzibar";
+  // words that only hold the sentence together
+  const FILL = new Set(("a an the and or of for to from in on at by with via is are was be will has have he she they him her his their i we my our you please pls hi hello hey ok also this that it its " +
+    "book booked booking bookings reserve reserved reservation new guest guests name customer client stay stays staying stayed coming comes come arriving arrives arrive leaving leaves leave check checkin checkout checking checks out until till through " +
+    "unit house home floor apartment place room night nights day days week weeks date dates total price amount paid pay pays paying cash deposit advance balance remaining fee fees commission kamisheni ada salio each per rate received tsh tzs shs sh phone number tel mobile whatsapp simu namba contact call add put create make " +
+    "na wa ya kwa la za ni katika kuanzia tangu mpaka hadi tarehe mgeni wageni jina lake anaitwa anakuja anafika anaingia anaondoka anatoka atakaa kukaa atalala nyumba ya usiku siku wiki bei jumla amelipa kalipa malipo yote kila").split(" "));
+  // words that start a remark, never a name
+  const REMARK = /^(need|needs|want|wants|wanted|would|like|likes|ask|asked|airport|pick|pickup|picked|drop|late|early|arrival|extra|bed|cot|baby|child|children|kids|car|parking|breakfast|quiet|clean|cleaning|bring|brings|bringing|balance|owes|remaining|not|no|yet|unpaid|half|rest|later|also|maybe|confirm|confirmed|tentative|same|again|returning|repeat|regular|business|family|holiday|honeymoon|birthday|wedding|anahitaji|anataka|bado|hajalipa|atalipa|baadaye|airbnb|usd|dollars?|am|pm|around|about|before|after|and)$/i;
+  const title = s => s.replace(/\s+/g, " ").trim().split(" ").map((w, i) => i && /^(and|na)$/i.test(w) ? w.toLowerCase() : /^[^A-Z]+$/.test(w) || (w.length > 3 && !/[a-z]/.test(w)) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w).join(" ");
+
+  return function(text, ctx){
+    const out = {}, dates = [], money = [], notes = [], found = {};
+    const CUT = " ¦ ";
+    let s = " " + String(text || "").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/[⟦⟧¦]/g, " ").replace(/\u00a0/g, " ") + " ";
+    const take = (re, fn) => { s = s.replace(re, (...m) => { const r = fn(...m); return r === false ? m[0] : typeof r === "string" ? r : CUT; }); };
+    const dt = d => ` ⟦${dates.push(d) - 1}⟧ `;
+
+    // remarks that are named as such, email, ID
+    take(/\b(?:notes?|remarks?|maelezo)\s*:\s*([\s\S]+)$/i, (_, x) => { notes.push(x.trim()); });
+    take(/[\w.+-]+@[\w-]+\.[\w.-]*\w/g, m => { notes.push("Email: " + m + "."); });
+    take(/\b(passport|nida|national id|driving licen[cs]e|licen[cs]e|voter'?s? id)\b\s*(?:no\b\.?|number|namba|#|:|is|-)*\s*([a-z]{0,3}\d[a-z0-9-]{3,})/i, (_, t, x) => {
+      out.idType = /pass/i.test(t) ? "passport" : /voter/i.test(t) ? "voter" : /licen/i.test(t) ? "license" : "nida"; out.idNumber = x.toUpperCase(); });
+
+    // dates written in full, before phone numbers
+    const okDay = (m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31;
+    const dm = (a, b) => okDay(+b, +a) ? {d:+a, m:+b} : okDay(+a, +b) ? {d:+b, m:+a} : null;   // day first; month first only if it can be nothing else
+    take(/\b(20\d\d)-(\d{1,2})-(\d{1,2})\b/g, (_, y, m, d) => okDay(+m, +d) ? dt({y:+y, m:+m, d:+d}) : false);
+    take(/\b(\d{1,2})\s?-\s?(\d{1,2})[\/.](\d{1,2})[\/.](20\d\d|\d\d)\b/g, (_, a, b, m, y) => okDay(+m, +a) && okDay(+m, +b) ? dt({y:2000 + +y % 100, m:+m, d:+a}) + dt({y:2000 + +y % 100, m:+m, d:+b}) : false);
+    take(/\b(\d{1,2})([\/.-])(\d{1,2})\2(20\d\d|\d\d)\b/g, (_, a, _s, b, y) => { const x = dm(a, b); return x ? dt({...x, y:2000 + +y % 100}) : false; });
+
+    // phone
+    take(/(?<![\w.,\/])\+?\d(?:[\s().-]?\d){8,13}(?!\d)/g, m => {
+      const d = m.replace(/\D/g, "");
+      if (out.phone || !(m.trim()[0] === "+" || /^0[1-9]\d{8}$/.test(d) || /^00\d{9,}$/.test(d) || /^(2[0-9]{2}|1|44|27|91|971|49|33)\d{8,10}$/.test(d) && d.length >= 11)) return false;
+      out.phone = m.trim();
+    });
+
+    // the other ways to write a date
+    const range = (a, b, m, y) => { a = +a; b = +b; const y1 = y ? +y : null; return a < b ? dt({y:y1, m, d:a}) + dt({y:y1, m, d:b}) : dt({y:y1 && m === 1 ? y1 - 1 : y1, m:m === 1 ? 12 : m - 1, d:a}) + dt({y:y1, m, d:b}); };
+    take(new RegExp(`\\b${DAY}${SEP}${DAY}\\s*(?:of\\s+)?${MON}(?![a-z])${YEAR}|\\b${MON}\\s*(?:the\\s+)?${DAY}${SEP}${DAY}(?![\\d\\/]|\\s*(?:of\\s+)?${MON}(?![a-z]))${YEAR}|\\b${DAY}\\s*(?:of\\s+)?${MON}(?![a-z])${YEAR}|\\b${MON}\\s*(?:the\\s+)?${DAY}(?![\\d\\/])${YEAR}`, "gi"),
+      (all, a1, b1, m1, y1, m2, a2, b2, _x, y2, d3, m3, y3, m4, d4, y4) => m1 ? range(a1, b1, monthOf(m1), y1) : m2 ? range(a2, b2, monthOf(m2), y2) : m3 ? dt({y:y3 ? +y3 : null, m:monthOf(m3), d:+d3}) : dt({y:y4 ? +y4 : null, m:monthOf(m4), d:+d4}));
+    take(/(?<![\d\/])(\d{1,2})\s?(?:-|to|mpaka|hadi)\s?(\d{1,2})\/(\d{1,2})\b(?!\/)/gi, (_, a, b, m) => okDay(+m, +a) && okDay(+m, +b) ? range(a, b, +m) : false);
+    take(/(?<![\d\/])(\d{1,2})\/(\d{1,2})(?![\d\/])/g, (_, a, b) => { const x = dm(a, b); return x ? dt({y:null, ...x}) : false; });
+    take(/\b(?:the\s+)?(day after tomorrow|kesho\s?kutwa)\b/gi, () => dt({iso:addDays(ctx.today, 2)}));
+    take(/\b(tomorrow|kesho)\b/gi, () => dt({iso:addDays(ctx.today, 1)}));
+    take(/\b(today|tonight|usiku wa leo|leo)\b/gi, () => dt({iso:ctx.today}));
+    take(/\b(?:this\s+|the\s+|next\s+)?weekend\b/gi, m => { let f = addDays(ctx.today, (5 - dow(ctx.today) + 7) % 7); if (/next/i.test(m) && daysBetween(ctx.today, f) < 7 - (dow(ctx.today) + 6) % 7) f = addDays(f, 7); return dt({iso:f}) + dt({iso:addDays(f, 2)}); });
+    const wdRe = "(" + Object.keys(WDAYS).join("|") + ")\\b\\.?";
+    take(new RegExp(`\\b${wdRe}(\\s*,?\\s*(?:the\\s+|tarehe\\s+)?⟦)`, "gi"), (_, w, rest) => " " + rest.replace(/[a-z,]/gi, ""));   // "Sun 3 Jan": the date says it
+    take(new RegExp(`(⟧\\s*,?\\s*\\(?)${wdRe}(?!\\s*(?:-|to)\\b)`, "gi"), (all, a, w, at, str) => /⟦\d+⟧\s*$/.test(a) || a.startsWith("⟧") && a.replace(/[⟧\s,(]/g, "") === "" && !/^\s*(?:-|to|until|till)/.test(a.slice(1)) ? "⟧ " : false);
+    take(new RegExp(`\\b(?:(next|this|coming|on)\\s+)?${wdRe}(\\s+ijayo)?`, "gi"), (_, k, w, k2) => dt({wd:WDAYS[w.toLowerCase()], next:/next/i.test(k || "") || !!k2}));
+
+    // how long, how many. "120k a night" is a price and is left for later.
+    const PEOPLE = "(?:guests?|people|persons?|pax|adults?|ppl)";
+    let nights = null, kids = 0;
+    take(new RegExp(`\\b${N}\\s*-?\\s*(?:nights?|nites?|days?)\\b`, "gi"), (_, x) => { nights = nights || n(x); });
+    take(new RegExp(`\\b(?:usiku|siku)\\s+${N}\\b`, "gi"), (_, x) => { nights = nights || n(x); });
+    take(new RegExp(`\\b(?:(a|one|two|three|four|\\d)\\s+weeks?|wiki\\s+(moja|mbili|tatu|\\d))\\b`, "gi"), (_, x, y) => { nights = nights || 7 * (/^a$/i.test(x || "") ? 1 : n(x || y)); });
+    take(new RegExp(`\\b(?:and|\\+|&|na)?\\s*${N}\\s*(?:children|child|kids?|babies|baby|infants?)\\b|\\b(?:watoto|mtoto)\\s+${N}\\b`, "gi"), (_, x, y) => { kids += n(x || y); });
+    take(new RegExp(`\\b${N}\\s*${PEOPLE}\\b|\\b(?:watu|wageni)\\s+${N}\\b|\\bmtu\\s+(m?moja|1)\\b|\\b(?:family|group|party)\\s+of\\s+${N}\\b|\\b${PEOPLE}\\s*:\\s*${N}\\b`, "gi"), (_, a, b, c, d, e) => { out.guests = (out.guests || 0) + n(a || b || c || d || e); });
+    take(/\b(?:a\s+)?couple\b(?!\s+of)/gi, () => { out.guests = out.guests || 2; });
+    if (kids) out.guests = (out.guests || 0) + kids;
+
+    // days with no month: "3rd to 6th", "from 3 to 6"
+    const day = d => ({d:+d});
+    if (dates.length < 2) take(new RegExp(`(?<![\\d.,\\/])${DAY}${SEP}${DAY}(?!\\s*(?:k|m|am|pm|laki|elfu|tsh|tzs|sh|usd)\\b|[\\d:\\/]|[.,]\\d)`, "i"), (_, a, b) => dates.length ? false : dt(day(a)) + dt(day(b)));
+    if (dates.length < 2) take(/\b(?:the\s+|tarehe\s+)?(\d{1,2})(?:st|nd|rd|th)\b|\btarehe\s+(\d{1,2})\b/gi, (_, a, b) => +(a || b) <= 31 && +(a || b) > 0 ? dt(day(a || b)) : false);
+
+    // where, and through whom
+    take(/\b(?:in\s+|at\s+|on\s+)?(?:the\s+)?(?:unit\s+|nyumba\s+ya\s+)?(bottom|downstairs|ground\s+floor|lower|chini|top|upstairs|upper|first\s+floor|juu)\b(?:\s+(?:unit|house|floor|home|apartment|one))?/gi, (_, w) => { out.unit = out.unit || (/^(top|up|first|juu)/i.test(w) ? "top" : "bottom"); });
+    const words = x => x.trim().split(/\s+/);
+    const nameAfter = x => { const a = []; for (const w of words(x || "")){ if (!/^[\p{L}'.-]+$/u.test(w) || FILL.has(w.toLowerCase()) || REMARK.test(w)) break; a.push(w); if (a.length === 3) break; } return a; };
+    take(/\b(?:(?:via|through|from|by|kupitia)\s+)?(?:an?\s+|the\s+)?(agent|dalali|referred\s+by|referral(?:\s+(?:from|by))?|referrer)\b(?!\s+(?:fees?|commission))[ \t]*:?[ \t]*((?:[\p{L}'.-]+[ \t]*){0,3})/iu, (_, k, rest) => {
+      const a = nameAfter(rest); out.source = /^ref/i.test(k) ? "referral" : "agent"; if (a.length) out.agent = title(a.join(" "));
+      return CUT + words(rest).slice(a.length).join(" ") + CUT; });
+    take(/\b(?:(?:via|through|from|on|by|thru|kupitia)\s+)?(?:our\s+|the\s+)?(air\s?bnb|instagram|insta|ig|website|walk[- ]?in|direct(?:ly)?|booking\.com)\b(?!\s+(?:fees?|commission))/gi, (_, w) => {
+      if (/^booking\.com/i.test(w)) notes.push("Booked on Booking.com.");
+      out.source = out.source || (/^air/i.test(w) ? "airbnb" : /^i/i.test(w) ? "instagram" : /^web/i.test(w) ? "website" : /^book/i.test(w) ? "other" : "direct"); });
+
+    // money, in shillings
+    const each = "(\\s*(?:\\/|a|per|each|every|kwa|kila|@)\\s*(?:night|nite|day|usiku|siku)\\b|\\s+(?:nightly|each)\\b)?";
+    const SW = "(\\d+(?:\\.\\d+)?|" + Object.keys(NUMS).join("|") + ")";
+    const cash = (val, all, at, rate) => {
+      const before = s.slice(Math.max(0, at - 28), at).split(/[¦,;\n⟧]|(?:\d\s)/).pop(), after = s.slice(at + all.length, at + all.length + 24).split(/[¦,;\n⟦]/)[0];
+      const near = re => re.test(before) || new RegExp("^\\s*(?:in\\s+|as\\s+|is\\s+|ya\\s+)?(?:" + re.source + ")(?!\\s*:?\\s*(?:tshs?|tzs|sh)?\\s*\\d)", "i").test(after);
+      const kind = /(?:fees?|commission|kamisheni|ada)\b[^\d]*$/i.test(before) || /^\s*(?:airbnb\s+|agent\s+)?(?:fees?|commission|kamisheni|ada)\b(?!\s*:?\s*(?:tshs?|tzs|sh)?\s*\d)/i.test(after) ? "fee"
+        : /\b(?:balance|remaining|owes|salio)\b[^\d]*$/i.test(before) || /^\s*(?:balance|remaining|left to pay|salio)\b(?!\s*:?\s*(?:tshs?|tzs|sh)?\s*\d)/i.test(after) ? "due"
+        : near(/\b(?:paid|deposit|advance|received|amelipa|kalipa|ametoa|down\s?payment)\b/i) && !/\b(?:not|un|hasn't|hajalipa)\s*(?:yet\s+)?paid/i.test(before + after) ? "paid" : rate || /@\s*$/.test(before) ? "rate" : "total";
+      money.push({kind, val:Math.round(val)}); return CUT; };
+    take(/(?:(?:\$|\busd\s*)\s*\d[\d,.]*|\b\d[\d,.]*\s*(?:usd|dollars?|\$))(?:\s*(?:a|per|\/)\s*night)?/gi, m => { found.foreign = true; notes.push("Price in dollars: " + m.trim().replace(/[,.]+$/, "") + "."); });
+    const CUR = "(?:(?:tshs?|tzs|shs?|sh)\\.?\\s*)";
+    take(new RegExp(`\\b(laki|milioni|elfu)\\s+${SW}(?:\\s+na\\s+(nusu|(?:elfu\\s+)?${SW}))?${each}`, "gi"), (all, u, a, half, b, rate, at) => {
+      const k = /laki/i.test(u) ? 1e5 : /mil/i.test(u) ? 1e6 : 1e3; let v = n(a) * k; if (half) v += /nusu/i.test(half) ? k / 2 : k === 1e3 ? 0 : (n(b) || 0) * 1e3; return cash(v, all, at, rate); });
+    take(new RegExp(`${CUR}?(?<![\\d.,])(\\d+(?:[.,]\\d+)?)\\s*(k|m|mil|million|thousand)\\b${CUR}?${each}`, "gi"), (all, a, u, rate, at) => cash(parseFloat(a.replace(",", ".")) * (/^m/i.test(u) ? 1e6 : 1e3), all, at, rate));
+    take(new RegExp(`${CUR}?(?<![\\d.,])(\\d{1,3}(?:[, ]\\d{3})+|\\d{4,8})(?![\\d])(?:\\/[=-]+)?\\s*${CUR}?${each}`, "gi"), (all, a, rate, at) => { const v = +a.replace(/[, ]/g, ""); return v < 5000 && !rate && !/sh|tz/i.test(all) ? false : cash(v, all, at, rate); });
+
+    // check-in and check-out
+    const label = i => { const at = s.indexOf(`⟦${i}⟧`), b = s.slice(Math.max(0, at - 26), at).split(/[⟧,;\n¦]/).pop();
+      return /\b(?:check(?:ing|s)?[- ]?out|check\s?out|until|till|leav(?:es|ing|e)|departs?|departure|mpaka|hadi|anaondoka|kuondoka)\b[^⟧]*$/i.test(b) ? "out" : /\b(?:check(?:ing|s)?[- ]?in|arriv\w*|from|anafika|anaingia|kuanzia)\b[^⟧]*$/i.test(b) ? "in" : ""; };
+    const order = dates.map((_, i) => i).sort((a, b) => s.indexOf(`⟦${a}⟧`) - s.indexOf(`⟦${b}⟧`));
+    let iIn = order.find(i => label(i) === "in"), iOut = order.find(i => label(i) === "out");
+    if (iIn == null) iIn = order.find(i => i !== iOut);
+    if (iOut == null) iOut = order.find(i => i !== iIn && order.indexOf(i) > order.indexOf(iIn));
+    const iso = (y, m, d) => d <= dim(y + "-" + pad(m)) ? y + "-" + pad(m) + "-" + pad(d) : "";
+    const first = (d, from) => {   // the first day on or after `from` that the words can mean
+      if (d.iso) return d.iso;
+      if (d.wd != null){ let x = addDays(from, (d.wd - dow(from) + 7) % 7); if (d.next && from === ctx.today && daysBetween(from, x) < 7 - (dow(from) + 6) % 7) x = addDays(x, 7); return x; }
+      if (d.y) return iso(d.y, d.m, d.d);
+      if (d.m){ for (let y = +from.slice(0,4); y < +from.slice(0,4) + 5; y++){ const x = iso(y, d.m, d.d); if (x && x >= from) return x; } return ""; }
+      for (let k = 0; k < 13; k++){ const ym = addMonths(from.slice(0,7), k), x = iso(+ym.slice(0,4), +ym.slice(5), d.d); if (x && x >= from) return x; }
+      return ""; };
+    const dIn = iIn != null ? dates[iIn] : null, dOut = iOut != null ? dates[iOut] : null;
+    let ci = "", co = "";
+    if (dIn){
+      if (dIn.m && !dIn.y && dOut && dOut.y){ const end = first(dOut, ctx.today); ci = iso(dOut.y, dIn.m, dIn.d); if (ci >= end) ci = iso(dOut.y - 1, dIn.m, dIn.d); }
+      else ci = first(dIn, dIn.m && !dIn.y ? addDays(ctx.today, -120) : ctx.today);   // a stay of the last months can be written down late
+    }
+    if (dOut) co = first(dOut, addDays(ci || ctx.checkIn || ctx.today, 1));
+    if (!ci && co && nights) ci = addDays(co, -nights);
+    if (!co && nights && (ci || !dIn)) co = addDays(ci || ctx.checkIn || ctx.today, nights);
+    if (co && dOut && !dOut.y && daysBetween(ci || ctx.checkIn || ctx.today, co) > 120) co = "";   // the dates were written the wrong way round: leave it to the person
+    if (ci) out.checkIn = ci;
+    if (co) out.checkOut = co;
+    found.dates = !!co;
+    const stay = co ? daysBetween(ci || ctx.checkIn || ctx.today, co) : 0;
+
+    // what was received, and what goes to the notes
+    const sumOf = k => money.filter(m => m.kind === k).reduce((a, m) => a + m.val, 0);
+    const rate = money.find(m => m.kind === "rate"), total = money.find(m => m.kind === "total"), paid = sumOf("paid"), fee = sumOf("fee"), due = sumOf("due");
+    const unpaid = /\b(?:unpaid|not\s+(?:yet\s+)?paid|hasn'?t\s+paid|(?:will|to)\s+pay|pays?\s+(?:on|at|upon|later)|paying\s+(?:on|at|later)|hajalipa|atalipa|bado\s+kulipa)\b/i.test(s);
+    const price = total ? total.val : rate && stay > 0 ? rate.val * stay : 0;
+    if (paid) out.amount = paid; else if (price && !unpaid) out.amount = price;
+    if (price && (unpaid || paid && paid !== price)) notes.push(`Price agreed: ${tsh(price)}.`);
+    if (rate && !price) notes.push(`${tsh(rate.val)} per night.`);
+    if (due) notes.push(`Still to pay: ${tsh(due)}.`);
+    if (fee) out.fees = fee;
+    money.filter(m => m.kind === "total" && m !== total).forEach(m => notes.push(`Also written: ${tsh(m.val)}.`));
+    found.amount = out.amount != null || unpaid; found.unpaid = unpaid;
+
+    // where the guest is from
+    take(new RegExp(`\\b(?:is\\s+)?(?:from|anatoka|kutoka|coming\\s+from)\\s+((?:[\\p{L}'-]+)(?:[ \\t]+[\\p{L}'-]+){0,2})((?:\\s*,\\s*(?:${COUNTRIES})\\b)?)`, "iu"), (_, w, c) => {
+      const a = nameAfter(w); if (!a.length) return false; out.origin = title(a.join(" ")) + (c ? ", " + (/^(uk|usa|uae|drc)$/i.test(c.replace(/[\s,]/g, "")) ? c.replace(/[\s,]/g, "").toUpperCase() : title(c.replace(/^\s*,\s*/, ""))) : "");
+      return CUT + words(w).slice(a.length).join(" ") + CUT; });
+
+    // the name, then the rest as notes
+    s = s.replace(/⟦\d+⟧/g, CUT);
+    take(/\b(?:guest(?:'s)?\s+name|guest|name|jina(?:\s+lake)?|mgeni|anaitwa)\s*(?::|\bis\b|\bni\b)\s*([\p{L}'.-]+(?:[ \t]+[\p{L}'.-]+){0,3})/iu, (_, w) => { const a = nameAfter(w); if (!a.length) return false; out.guest = title(a.join(" ")); return CUT + words(w).slice(a.length).join(" ") + CUT; });
+    const parts = s.split(/[¦,;\n|()]+|[.!?:](?=\s)|\s-+\s/).map(x => x.trim()).filter(Boolean);
+    if (!out.guest){
+      const runs = [];
+      parts.forEach((p, i) => { let run = []; const end = () => { while (run.length && /^(and|&|na)$/i.test(run[run.length-1])) run.pop(); if (run.length) runs.push({i, w:run}); run = []; };
+        for (const w0 of p.split(/\s+/)){ const w = w0.replace(/^[^\p{L}]+|[^\p{L}.]+$/gu, ""), cap = /^\p{Lu}/u.test(w), join = /^(and|&|na)$/i.test(w0) && run.length && /^\p{Lu}/u.test(run[0]);
+          if (join) run.push(w0); else if (!w || /\d/.test(w0) || FILL.has(w.toLowerCase()) || REMARK.test(w)){ const stop = REMARK.test(w); end(); if (stop) break; } else if (run.length && /^(and|&|na)$/i.test(run[run.length-1]) && !cap){ end(); run = [w]; } else run.push(w); }
+        end(); });
+      const pick = runs.find(r => /^\p{Lu}/u.test(r.w[0]) && r.w.length <= 5) || runs.find(r => r.w.length <= 3);
+      if (pick){ out.guest = title(pick.w.join(" ")); let t = parts[pick.i]; for (const w of pick.w) t = t.replace(w, " "); parts[pick.i] = t.replace(/\s+/g, " ").trim(); }
+    }
+    for (const p of parts){ const keep = p.replace(/^[^\p{L}\d]+|[\s:@\/=+-]+$/gu, ""); if (keep.split(/\s+/).some(w => { const x = w.toLowerCase().replace(/[^\p{L}\d]/gu, ""); return x && !FILL.has(x); })) notes.push(keep.charAt(0).toUpperCase() + keep.slice(1) + (/[.!?]$/.test(keep) ? "" : ".")); }
+    if (notes.length) out.notes = notes.join(" ");
+    for (const k of ["amount","fees","guests"]) if (out[k] != null) out[k] = String(out[k]);
+    return {fields:out, found};
+  };
+})();
+/* ---------- end of the plain-words reader ---------- */
+
 let FS = null; // per-form state: ID files
 function openSheet(html){
   $("#toast").hidden = true;   // it would cover the buttons
   $("#sheet-root").innerHTML = `<div class="overlay" id="overlay"><div class="sheet" role="dialog" aria-modal="true"><button type="button" class="sheet-x" data-act="close" aria-label="Close">${ico("x")}</button>${html}</div></div>`;
-  const first = $("#sheet-root").querySelector("input:not([type=hidden]):not([type=file]),select,textarea");
+  const first = $("#sheet-root").querySelector("[data-first]") || $("#sheet-root").querySelector("input:not([type=hidden]):not([type=file]),select,textarea");
   if (first) setTimeout(() => first.focus(), 30);
 }
 // Removed ID files are never deleted straight away: they wait 30 days in file_trash, then the
@@ -1233,6 +1427,9 @@ function bookingForm(id, preset = {}){
   const canUpload = S.demo || !!sb;
   openSheet(`<form class="f" id="form" data-kind="bookings" data-id="${esc(FS.bookingId)}" data-edit="${b ? "1" : ""}">
     <div><span class="eyebrow">${b ? "Edit booking" : "New booking"}</span><h2>${b ? esc(b.guest || "Guest stay") : "Guest stay"}</h2></div>
+    ${!b && preset.source !== "website" ? `<div class="fld quick"><label for="quick">Write the booking in your own words</label>
+      <textarea id="quick" rows="3" autocomplete="off" aria-describedby="quick-said" placeholder="${QUICK_EG}">${esc(preset.quick || "")}</textarea>
+      <div class="hint" id="quick-said" role="status"${preset.quick ? ' tabindex="-1" data-first' : ""}>${QUICK_HINT}</div></div>` : ""}
     <div class="fgrid">
       ${fld("unit","Unit",`<select id="unit">${unitOpts(v.unit)}</select>`)}
       ${fld("source","Booked through",`<select id="source">${opts(SOURCES, v.source)}</select>`)}
@@ -1267,6 +1464,11 @@ function bookingForm(id, preset = {}){
     ${fld("notes","Notes",`<textarea id="notes">${esc(v.notes || "")}</textarea>`)}
     ${sheetActions(!!b && seesMoney(), b ? "Save changes" : "Add booking")}
   </form>`);
+  if ($("#quick")){
+    FS.touched = new Set(); FS.unitKnown = !!preset.unit;
+    FS.base = Object.fromEntries(QUICK_FIELDS.map(k => [k, $("#" + k).value]));
+    if (preset.quick) applyQuick();
+  }
   renderThumbs();
   updBooking();
 }
@@ -1307,6 +1509,22 @@ async function uploadIds(files){
       formError(`Couldn’t upload ${f.name}. ${/row-level|policy|permission/i.test(e && e.message || "") ? "Your account isn’t allowed to add files." : "Check your connection and try again."}`);
     } finally { if (FS){ FS.uploading--; renderThumbs(); } }
   }
+}
+// The box "in your own words" fills the fields below it as you type. A field that you changed by hand stays as you left it.
+const QUICK_FIELDS = ["unit","source","guest","phone","origin","agent","checkIn","checkOut","amount","fees","guests","idType","idNumber","notes"];
+const QUICK_EG = "Asha Mohamed, Top, 3 to 6 Jan, direct, 2 guests, 120k a night, 0712 345 678";
+const QUICK_HINT = "The fields below fill in as you write. English or Swahili.";
+function applyQuick(){
+  const text = $("#quick").value, set = (k, v) => { if (!FS.touched.has(k)) $("#" + k).value = v; };
+  const {fields:x, found} = readBooking(text, {today, checkIn: FS.touched.has("checkIn") ? $("#checkIn").value : FS.base.checkIn});
+  for (const k of QUICK_FIELDS) if (k !== "checkOut") set(k, x[k] ?? FS.base[k]);
+  const ci = $("#checkIn").value;
+  set("checkOut", x.checkOut || (x.checkIn && isDate(ci) ? addDays(ci, 2) : FS.base.checkOut));
+  const said = $("#quick-said"); if (!text.trim()){ said.textContent = QUICK_HINT; return; }
+  const need = [!x.unit && !FS.unitKnown && !FS.touched.has("unit") && "which unit", !$("#guest").value.trim() && "the guest’s name",
+    !found.dates && !FS.touched.has("checkOut") && (x.checkIn ? "the check-out date" : "the dates"), !found.amount && !FS.touched.has("amount") && "the amount", !x.source && !FS.touched.has("source") && "how they booked"].filter(Boolean);
+  said.innerHTML = need.length ? `<span class="warn-t">Not in your text yet: ${need.length < 2 ? need[0] : need.slice(0,-1).join(", ") + " and " + need[need.length-1]}.</span> Add it here or in the fields below.`
+    : `<span class="good">Got it.</span> Check the fields below, then tap Add booking.${found.unpaid ? " No payment was entered." : ""}`;
 }
 function updBooking(){
   const f = $("#form"); if (!f || f.dataset.kind !== "bookings") return;
@@ -1429,9 +1647,10 @@ async function submitForm(f){
   data.createdAt = existing?.createdAt || new Date().toISOString();
   data.updatedAt = new Date().toISOString();
   const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
-  const reqId = kind === "bookings" && FS ? FS.requestId : null;
+  const reqId = kind === "bookings" && FS ? FS.requestId : null, fromDraft = S.draft.trim() && $("#quick")?.value;
   try {
     await save(kind, id, data);
+    if (fromDraft){ S.draft = ""; if ($("#quick-today")) $("#quick-today").value = ""; }
     if (reqId) await answerRequest(reqId, "accepted", id).catch(e => console.warn("mark request", e));
     if (FS && FS.removed.length) removeFiles(FS.removed, id);
     closeSheet(true);
@@ -1684,9 +1903,12 @@ document.addEventListener("submit", ev => {
   if (ev.target.id === "team-add-form") return submitTeamAdd(ev.target);
   if (ev.target.id === "team-edit-form") return submitTeamEdit(ev.target);
   if (ev.target.id === "site-form") return submitSite(ev.target);
+  if (ev.target.id === "quick-form") return bookingForm(null, {quick: S.draft.trim()});
   submitForm(ev.target);
 });
-document.addEventListener("input", ev => { if (ev.target.closest("#form")){ updBooking(); updTx(); } });
+document.addEventListener("input", ev => {
+  if (ev.target.id === "quick-today") S.draft = ev.target.value;
+  if (ev.target.closest("#form")){ if (ev.target.id === "quick") applyQuick(); else if (FS && FS.touched) FS.touched.add(ev.target.id); updBooking(); updTx(); } });
 document.addEventListener("change", ev => {
   const id = ev.target.id;
   if (id === "f-unit"){ S.filt.unit = ev.target.value; return render(); }
