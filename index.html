@@ -328,7 +328,8 @@ legend{font-weight:600;font-size:15px;padding:0 6px}
 .fld.quick{background:var(--sunk);border-radius:var(--r);padding:14px;gap:8px}
 .fld.quick textarea{min-height:88px}
 .quick textarea::placeholder,.quick-card textarea::placeholder{color:var(--muted);opacity:1}
-#quick-said:focus{outline:none}
+#quick-said:focus,#luku-said:focus{outline:none}
+#luku-wrap[hidden]{display:none}
 .warn-t{color:var(--warn);font-weight:600}
 .quick-card{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:end;background:var(--sunk);border-radius:var(--r);padding:18px}
 .quick-card label{grid-column:1/-1;font-weight:600}
@@ -722,9 +723,9 @@ function vToday(){
   const cur = tabs.find(t => t[0] === S.todayTab) || tabs.find(t => t[2].length) || tabs[2];
   const none = {out:"Nobody checks out today.", in:"Nobody checks in today.", stay:"Nobody is part-way through a stay.", soon:"No arrivals in the next 7 days.", later:"Nothing booked after the next 7 days."}[cur[0]];
   return welcome() + `<header><h1>${title}</h1><div class="muted" style="margin-top:6px">${WD_LONG[dow(today)]} ${longDate(today)}</div></header>
-    ${S.canWrite ? `<form id="quick-form" class="quick-card"><label for="quick-today">Write a booking in your own words</label>
+    ${S.canWrite ? `<form id="quick-form" class="quick-card"><label for="quick-today">Write a booking in your own words, or paste a LUKU message</label>
       <textarea id="quick-today" rows="2" autocomplete="off" placeholder="${QUICK_EG}">${esc(S.draft)}</textarea>
-      <button type="submit" class="btn primary">Fill in the booking</button></form>` : ""}
+      <button type="submit" class="btn primary">Fill in the form</button></form>` : ""}
     ${reqs.length ? `<section class="sec" aria-label="Booking requests"><h2>${reqs.length} ${reqs.length === 1 ? "request" : "requests"} from the website</h2><ul class="pl-list bk-grid">${reqs.map(reqCard).join("")}</ul></section>` : ""}
     <section class="homes" aria-label="Homes tonight">${home("bottom")}${home("top")}</section>
     <section class="sec" aria-label="Stays"><h2>Stays</h2><div class="pl-chips" role="group" aria-label="Which stays">${tabs.map(([k,l,a]) => `<button type="button" class="pl-chip pick" data-today-tab="${k}" aria-pressed="${k === cur[0]}">${l} (${a.length})</button>`).join("")}</div>
@@ -1386,13 +1387,33 @@ const readBooking = (() => {
   };
 })();
 /* ---------- end of the plain-words reader ---------- */
+/* ---------- a LUKU message ---------- */
+// Reads the message that comes after buying electricity: which meter, the units and what was paid in all.
+// This file is public, so it holds only the last four digits of each meter number.
+const LUKU_METERS = {"9278":"top", "6415":"bottom", "7605":"shared"};
+function readLuku(text){
+  const s = " " + String(text || "").replace(/\u00a0/g, " ").replace(/([A-Za-z\d])(?=(?:[A-Z][a-z]{3,}|TOTAL|COST|VAT|EWURA|REA)\b)/g, "$1 ") + " ";   // copied text can lose its line breaks
+  const meters = [...s.matchAll(/\b(?:meter|mita)\s*(?:no\b\.?|number|namba)?[\s:#-]*(\d{11,13})(?!\d)/gi)].map(m => m[1]);
+  if (!/\b(?:luku|tanesco)\b/i.test(s) && !(meters.length && /\btoken\b|kwh/i.test(s))) return null;
+  if (!meters.length && !/\d\s*kwh/i.test(s)) return null;   // a remark about LUKU, not a message from it
+  const n = x => x == null ? null : +x.replace(/,/g, "") || null, one = re => (re.exec(s) || [])[1];
+  const NUM = "(\\d[\\d,]*(?:\\.\\d+)?)", CUR = "[\\s:=]*(?:(?:tzs|tshs?|shs?)\\b\\.?)?[\\s:]*", sum = w => n(one(new RegExp(`\\b(?:${w})\\b${CUR}${NUM}`, "i")));
+  const parts = [sum("cost"), n(one(new RegExp(`\\bvat\\b(?:\\s*\\d+\\s*%)?${CUR}${NUM}`, "i"))), n(one(new RegExp(`\\bewura\\b(?:\\s*\\d+\\s*%)?${CUR}${NUM}`, "i"))), n(one(new RegExp(`\\brea\\b(?:\\s*\\d+\\s*%)?${CUR}${NUM}`, "i")))];
+  const total = sum("total(?:\\s+(?:amount|paid))?|jumla") || (parts.every(Boolean) ? parts.reduce((a, b) => a + b, 0) : null) || sum("amount(?:\\s+paid)?|kiasi");
+  const kwh = n(one(new RegExp(`${NUM}\\s*kwh`, "i"))) || n(one(new RegExp(`\\b(?:units?|uniti|kwh)[\\s:]*${NUM}`, "i")));
+  const d = /(?<![\d\/.-])(?:(20\d\d)-(\d\d)-(\d\d)|(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d\d))(?!\d)/.exec(s), day = d ? d[1] ? `${d[1]}-${d[2]}-${d[3]}` : `${d[6]}-${pad(d[5])}-${pad(d[4])}` : "";
+  const meter = meters[0] || "";
+  return {meter, unit: LUKU_METERS[meter.slice(-4)] || "", kwh, amount: total ? Math.round(total) : null, several: new Set(meters).size > 1 || (s.match(/\btoken\b/gi) || []).length > 1,
+    receipt: one(/\b(?:receipt|risiti|rcpt)\s*(?:no\b\.?|number|namba)?[\s:#-]*(\d{6,})/i) || one(/\b(?:reference|ref|kumbukumbu)\s*(?:no\b\.?|number|namba)?[\s:#-]*(\d{6,})/i) || "",
+    date: day && +day.slice(5,7) >= 1 && +day.slice(5,7) <= 12 && +day.slice(8) >= 1 && +day.slice(8) <= dim(day.slice(0,7)) ? day : ""};
+}
+/* ---------- end of the LUKU reader ---------- */
 
 let FS = null; // per-form state: ID files
 function openSheet(html){
   $("#toast").hidden = true;   // it would cover the buttons
   $("#sheet-root").innerHTML = `<div class="overlay" id="overlay"><div class="sheet" role="dialog" aria-modal="true"><button type="button" class="sheet-x" data-act="close" aria-label="Close">${ico("x")}</button>${html}</div></div>`;
-  const first = $("#sheet-root").querySelector("[data-first]") || $("#sheet-root").querySelector("input:not([type=hidden]):not([type=file]),select,textarea");
-  if (first) setTimeout(() => first.focus(), 30);
+  setTimeout(() => { const root = $("#sheet-root"); (root.querySelector("[data-first]") || [...root.querySelectorAll("input:not([type=hidden]):not([type=file]),select,textarea")].find(x => x.offsetParent))?.focus(); }, 30);
 }
 // Removed ID files are never deleted straight away: they wait 30 days in file_trash, then the
 // nightly backup job (after a successful backup) clears them.
@@ -1516,6 +1537,11 @@ const QUICK_EG = "Asha Mohamed, Top, 3 to 6 Jan, direct, 2 guests, 120k a night,
 const QUICK_HINT = "The fields below fill in as you write. English or Swahili.";
 function applyQuick(){
   const text = $("#quick").value, set = (k, v) => { if (!FS.touched.has(k)) $("#" + k).value = v; };
+  if (readLuku(text)){   // an expense, not a booking
+    for (const k of QUICK_FIELDS) set(k, FS.base[k]);
+    $("#quick-said").innerHTML = '<span class="warn-t">This is a LUKU message, so it goes in as an expense.</span> <button type="button" class="btn sm" data-act="luku-expense">Open the expense form</button>';
+    return;
+  }
   const {fields:x, found} = readBooking(text, {today, checkIn: FS.touched.has("checkIn") ? $("#checkIn").value : FS.base.checkIn});
   for (const k of QUICK_FIELDS) if (k !== "checkOut") set(k, x[k] ?? FS.base[k]);
   const ci = $("#checkIn").value;
@@ -1540,6 +1566,24 @@ function updBooking(){
   $("#b-usage").innerHTML = u != null ? `<b>${nf1.format(u)} kWh used</b>${n > 0 ? ` · ${nf1.format(u/n)} kWh per night` : ""}${price ? ` · about ${tsh(u*price)}` : ""}` : raw ? '<span class="bad">Check-out reading is higher than check-in plus top-ups. Check the numbers.</span>' : "Fill in at check-out to see this guest’s usage.";
 }
 
+// The box on a new LUKU expense. As in the booking form, a field changed by hand stays as it was left.
+let LK = null;
+const LUKU_FIELDS = ["tunit","date","tamount","kwh","note"];
+const LUKU_HINT = "Paste the whole message. It fills in the meter, amount and units.";
+function applyLuku(){
+  const text = $("#luku").value, x = readLuku(text), said = $("#luku-said"), set = (k, v) => { if (!LK.touched.has(k)) $("#" + k).value = v || LK.base[k]; };
+  set("tunit", x?.unit); set("tamount", x?.amount && nf.format(x.amount)); set("kwh", x?.kwh); set("date", x && (x.date || today));
+  set("note", x && ["LUKU", x.meter && "meter ending " + x.meter.slice(-4), x.receipt && "receipt " + x.receipt].filter(Boolean).join(", "));
+  if (!text.trim()){ said.textContent = LUKU_HINT; return; }
+  if (!x){ said.innerHTML = '<span class="warn-t">This doesn’t look like a LUKU message.</span> Fill in the fields below.'; return; }
+  const twin = x.receipt && D().transactions.find(t => (t.note || "").includes(x.receipt)), warn = [];
+  if (twin) warn.push(`This receipt was already entered on ${dLabel(twin.date)}, ${tsh(twin.amount)}.`);
+  if (x.several) warn.push("There is more than one purchase here, and only one is filled in. Paste them one at a time.");
+  if (!x.unit) warn.push(x.meter ? `Meter ending ${esc(x.meter.slice(-4))} isn’t one of yours. Choose the unit.` : "No meter number found. Choose the unit.");
+  if (!x.amount) warn.push("No total found. Enter the amount.");
+  if (!x.kwh) warn.push("No units found. Enter the kWh.");
+  said.innerHTML = (warn.length ? `<span class="warn-t">${warn.join(" ")}</span> ` : '<span class="good">Got it.</span> ') + (x.date ? "Check the fields below, then save." : "The message has no date, so check the date below.");
+}
 function txForm(id, preset = {}){
   const t = id ? D().transactions.find(x => x.id === id) : null;
   const v = t || {type: preset.type || "expense", date: inR(today, range()) ? today : range().start, unit:"shared", category: preset.cat || (preset.type === "income" ? "extras" : "other")};
@@ -1552,6 +1596,9 @@ function txForm(id, preset = {}){
       <button type="button" id="ty-income" data-ty="income" aria-pressed="${v.type === "income"}">Money in</button>
     </div>
     <input type="hidden" id="type" value="${v.type === "income" ? "income" : "expense"}">
+    ${t ? "" : `<div class="fld quick" id="luku-wrap"><label for="luku">Paste the LUKU message</label>
+      <textarea id="luku" rows="3" autocomplete="off" aria-describedby="luku-said">${esc(preset.luku || "")}</textarea>
+      <div class="hint" id="luku-said" role="status"${preset.luku ? ' tabindex="-1" data-first' : ""}>${LUKU_HINT}</div></div>`}
     <div class="fgrid">
       ${fld("category","Category",`<select id="category" data-inc='${esc(JSON.stringify(incOpts))}' data-exp='${esc(JSON.stringify(EXP))}'>${opts(v.type === "income" ? incOpts : EXP, v.category)}</select>`)}
       ${fld("tunit","Unit",`<select id="tunit">${unitOpts(v.unit || "shared", true)}</select>`)}
@@ -1568,12 +1615,15 @@ function txForm(id, preset = {}){
     <div id="tx-hint"></div>
     ${sheetActions(!!t, t ? "Save changes" : "Save entry")}
   </form>`);
+  LK = t ? null : {touched: new Set(), base: Object.fromEntries(LUKU_FIELDS.map(k => [k, $("#" + k).value]))};
+  if (LK && preset.luku) applyLuku();
   updTx();
 }
 function updTx(){
   const f = $("#form"); if (!f || f.dataset.kind !== "transactions") return;
   const cat = $("#category").value, ty = $("#type").value;
   $("#kwh-wrap").hidden = !(ty === "expense" && cat === "electricity");
+  if ($("#luku-wrap")) $("#luku-wrap").hidden = $("#kwh-wrap").hidden;
   const spanOK = ty === "expense" && cat !== "electricity";
   $("#span-wrap").hidden = !spanOK;
   $("#fromMonth").closest(".fld").hidden = !(spanOK && Math.round(+$("#months").value) > 1);
@@ -1647,7 +1697,7 @@ async function submitForm(f){
   data.createdAt = existing?.createdAt || new Date().toISOString();
   data.updatedAt = new Date().toISOString();
   const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
-  const reqId = kind === "bookings" && FS ? FS.requestId : null, fromDraft = S.draft.trim() && $("#quick")?.value;
+  const reqId = kind === "bookings" && FS ? FS.requestId : null, fromDraft = S.draft.trim() && ($("#quick") || $("#luku"))?.value;
   try {
     await save(kind, id, data);
     if (fromDraft){ S.draft = ""; if ($("#quick-today")) $("#quick-today").value = ""; }
@@ -1863,6 +1913,7 @@ document.addEventListener("click", async ev => {
     case "new-booking": return bookingForm();
     case "site-settings": return siteForm();
     case "new-tx": return txForm(null, {type: d.type, cat: d.cat});
+    case "luku-expense": { const t = $("#quick").value; closeSheet(); return txForm(null, {type:"expense", cat:"electricity", luku:t}); }
     case "new-rec": return recForm();
     case "close": return closeSheet();
     case "export": return exportExcel(el);
@@ -1903,12 +1954,12 @@ document.addEventListener("submit", ev => {
   if (ev.target.id === "team-add-form") return submitTeamAdd(ev.target);
   if (ev.target.id === "team-edit-form") return submitTeamEdit(ev.target);
   if (ev.target.id === "site-form") return submitSite(ev.target);
-  if (ev.target.id === "quick-form") return bookingForm(null, {quick: S.draft.trim()});
+  if (ev.target.id === "quick-form"){ const t = S.draft.trim(); return readLuku(t) ? txForm(null, {type:"expense", cat:"electricity", luku:t}) : bookingForm(null, {quick:t}); }
   submitForm(ev.target);
 });
 document.addEventListener("input", ev => {
   if (ev.target.id === "quick-today") S.draft = ev.target.value;
-  if (ev.target.closest("#form")){ if (ev.target.id === "quick") applyQuick(); else if (FS && FS.touched) FS.touched.add(ev.target.id); updBooking(); updTx(); } });
+  if (ev.target.closest("#form")){ if (ev.target.id === "quick") applyQuick(); else if (ev.target.id === "luku") applyLuku(); else if (LK && $("#luku")) LK.touched.add(ev.target.id); else if (FS && FS.touched) FS.touched.add(ev.target.id); updBooking(); updTx(); } });
 document.addEventListener("change", ev => {
   const id = ev.target.id;
   if (id === "f-unit"){ S.filt.unit = ev.target.value; return render(); }

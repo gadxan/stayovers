@@ -80,4 +80,19 @@ for (const [t, want] of cases){
 // strange input must never break it or take long
 const junk = ["¦⟦0⟧", "((((", "a".repeat(5000), "1 ".repeat(2000), "3-6-9-12-15 jan feb", "<img src=x onerror=alert(1)> top", "99/99 32 jan", "0".repeat(3000), "na ".repeat(1500), "John ".repeat(800)];
 for (const t of junk){ const s0 = Date.now(); try { read(t, {today:T, checkIn:T}); } catch (e){ bad++; console.log("✗ junk", t.slice(0,30), e.message); } const ms = Date.now() - s0; if (ms > 150){ bad++; console.log("✗ slow", ms, t.slice(0,20)); } }
+// LUKU messages. The numbers are made up; only the last four digits of a meter number matter.
+const la = src.indexOf("/* ---------- a LUKU message"), lb = src.indexOf("/* ---------- end of the LUKU reader");
+const luku = new Function(helpers + src.slice(la, lb) + ";return readLuku;")();
+const msg = (m, x = {}) => `LUKU\nJUMA ALI MFANO\nMeter ${m}\nReceipt ${x.r || "9000000000000000001"}\nUnits ${x.u || "140.3"}kWh\n\nToken 0000 1111 2222 3333 4444 \n\nCOST TZS 40,983.61\nVAT 18% TZS 7,377.05\nEWURA 1% TZS 409.84\nREA 3% TZS 1,229.50\n${x.t ?? "TOTAL TZS 50,000"}\nReference 2000000000`;
+const L = {unit:"bottom", amount:50000, kwh:140.3, receipt:"9000000000000000001", date:"", several:false};
+const lukus = [
+  [msg("11111116415"), L], [msg("11111119278"), {...L, unit:"top"}], [msg("11111117605"), {...L, unit:"shared"}], [msg("11111110000"), {...L, unit:""}],
+  [msg("11111116415").replace(/\s*\n\s*/g, " "), L], [msg("11111116415").replace(/\s*\n\s*/g, ""), L], [msg("11111116415").replace(/^LUKU\n/, ""), L], [msg("11111116415").toLowerCase(), L],
+  [msg("11111116415").replace(/\n/g, "\r\n"), L], [msg("11111116415", {t:""}), L], [msg("11111116415", {t:"TOTAL TZS 1,250,000.00", u:"3,508.4"}), {...L, amount:1250000, kwh:3508.4}],
+  [msg("11111116415") + "\nDate 27/12/2026", {...L, date:"2026-12-27"}], [msg("11111116415") + "\n2026-12-26 14:05", {...L, date:"2026-12-26"}], [msg("11111116415") + "\n\n" + msg("11111119278"), {...L, several:true}],
+  ["LUKU Mita: 11111119278 Uniti 28.0 Jumla TZS 10,000 Risiti 123456789", {unit:"top", amount:10000, kwh:28, receipt:"123456789"}],
+];
+for (const [t, want] of lukus){ let r; try { r = luku(t) || {}; } catch (e){ r = {ERR:e.message}; } const miss = Object.entries(want).filter(([k, v]) => r[k] !== v); if (miss.length || r.ERR){ bad++; console.log("✗ LUKU", JSON.stringify(t).slice(0,120), JSON.stringify(miss), JSON.stringify(r)); } }
+for (const t of [...cases.map(c => c[0]), ...junk, "", "Asha, top, 3-6 Jan, 400k, guest pays LUKU", "Asha top 3-6 jan meter reading 120"]){ const s0 = Date.now(); if (luku(t)){ bad++; console.log("✗ taken for LUKU", t.slice(0,60)); } if (Date.now() - s0 > 150){ bad++; console.log("✗ slow LUKU", t.slice(0,20)); } }
+console.log(`${lukus.length} LUKU messages tried`);
 console.log(`${cases.length - Math.min(bad, cases.length)} of ${cases.length} right, ${junk.length} strange texts tried, ${bad} faults`);
