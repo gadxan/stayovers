@@ -254,6 +254,7 @@ svg.chart .grid{stroke:var(--line);stroke-width:1}
 .night{position:absolute;z-index:2;pointer-events:none;top:calc(40px + var(--l)*29px);height:25px;line-height:25px;padding:0 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13.5px;font-weight:600;color:var(--on-unit)}
 .night.bottom{background:var(--bottom)} .night.top{background:var(--top)}
 .night.s{border-radius:99px 0 0 99px} .night.e{border-radius:0 99px 99px 0} .night.s.e{border-radius:99px}
+.night.shut{background:var(--sunk);color:var(--muted);box-shadow:inset 0 0 0 1px var(--edge)}
 .night.past{color:var(--ink)}
 .night.past.bottom{background:color-mix(in srgb, var(--bottom) 24%, var(--surface))} .night.past.top{background:color-mix(in srgb, var(--top) 26%, var(--surface))}
 .pl-panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:16px}
@@ -705,16 +706,17 @@ const waBtn = b => waNumber(b.phone).length > 8 ? `<a class="pl-btn" href="https
 // Today: who is in each home tonight, website requests, unfinished records, and the stays by what happens next.
 function vToday(){
   const all = D().bookings.filter(b => isDate(b.checkIn) && isDate(b.checkOut)).sort((a,b) => a.checkIn.localeCompare(b.checkIn));
-  const free = ["bottom","top"].filter(k => !occupant(k, today));
+  const ext = airEntries(), extAt = k => ext.find(b => b.unit === k && b.checkIn <= today && today < b.checkOut), withAir = all.concat(ext.filter(b => b.air === "stay")).sort((a,b) => a.checkIn.localeCompare(b.checkIn));
+  const free = ["bottom","top"].filter(k => !occupant(k, today) && !extAt(k));
   const title = !free.length ? "Both homes are taken tonight" : free.length === 2 ? "Both homes are free tonight" : `${UNITS[free[0]]} is free tonight`;
   const home = k => {
-    const b = occupant(k, today), out = all.find(x => x.unit === k && x.checkOut === today), next = all.find(x => x.unit === k && x.checkIn > today);
+    const b = occupant(k, today) || extAt(k), out = withAir.find(x => x.unit === k && x.checkOut === today), next = all.concat(ext).filter(x => x.unit === k && x.checkIn > today).sort((a,b) => a.checkIn.localeCompare(b.checkIn))[0];
     const left = b ? daysBetween(today, b.checkOut) : 0;
-    const line = b ? `${esc(b.guest || "Guest")} ${b.checkIn === today ? "arrives today and stays" : "stays"} until ${WD[dow(b.checkOut)]} ${dLabel(b.checkOut)}, ${left} ${left === 1 ? "night" : "nights"} left`
+    const line = b && b.air === "block" ? `Closed on Airbnb until ${WD[dow(b.checkOut)]} ${dLabel(b.checkOut)}` : b ? `${esc(b.guest || "Guest")} ${b.checkIn === today ? "arrives today and stays" : "stays"} until ${WD[dow(b.checkOut)]} ${dLabel(b.checkOut)}, ${left} ${left === 1 ? "night" : "nights"} left`
       : `${out ? `${esc(out.guest || "The last guest")} leaves today. ` : ""}${next ? `Free until ${WD[dow(next.checkIn)]} ${dLabel(next.checkIn)}` : "Nothing booked ahead"}`;
-    return `<article class="home"><div class="pic"><img src="${unitPic(k)}" alt="" width="640" height="360"><span>${b ? "Taken tonight" : "Free tonight"}</span></div>
+    return `<article class="home"><div class="pic"><img src="${unitPic(k)}" alt="" width="640" height="360"><span>${b ? (b.air === "block" ? "Closed tonight" : "Taken tonight") : "Free tonight"}</span></div>
       <div class="spread"><div><h3><span class="sw ${k}"></span> ${UNITS[k]}</h3><div class="muted">${line}</div></div>
-      ${b ? `<button type="button" class="pl-btn" data-edit-booking="${esc(b.id)}">Open stay</button>` : S.canWrite ? `<button type="button" class="pl-btn" data-new-at="${k}|${today}">Book</button>` : ""}</div></article>`;
+      ${b && b.air ? (b.air === "stay" && S.canWrite ? `<button type="button" class="pl-btn" data-air-add="${b.airId}">Add details</button>` : "") : b ? `<button type="button" class="pl-btn" data-edit-booking="${esc(b.id)}">Open stay</button>` : S.canWrite ? `<button type="button" class="pl-btn" data-new-at="${k}|${today}">Book</button>` : ""}</div></article>`;
   };
   const reqs = REQ()?.ready ? newReqs().sort((a,b) => a.created_at.localeCompare(b.created_at)) : [];
   // records to finish, last 30 days
@@ -725,8 +727,8 @@ function vToday(){
   const todo = (pend.length ? [`<li><div><b>Recurring costs for ${ymLabel(todayYM)}</b><div class="small muted">${pend.length} not entered yet</div></div><button type="button" class="pl-btn" data-act="post-rec">Enter ${tsh(pend.reduce((a,x) => a + (+x.r.amount || 0), 0))}</button></li>`] : [])
     .concat(gaps.slice(0,5).map(([b, g]) => `<li><div><b>${esc(b.guest || "Guest")}</b><div class="small muted">${UNITS[b.unit] || ""}, ${dLabel(b.checkIn)} to ${dLabel(b.checkOut)}. Missing ${list(g)}.</div></div><button type="button" class="pl-btn" data-edit-booking="${esc(b.id)}">Add</button></li>`));
   const wk = addDays(today, 7);
-  const tabs = [["out","Checking out", all.filter(b => b.checkOut === today)], ["in","Checking in", all.filter(b => b.checkIn === today)], ["stay","Staying", all.filter(b => b.checkIn < today && b.checkOut > today)],
-    ["soon","Next 7 days", all.filter(b => b.checkIn > today && b.checkIn <= wk)], ["later","Later", all.filter(b => b.checkIn > wk)]];
+  const tabs = [["out","Checking out", withAir.filter(b => b.checkOut === today)], ["in","Checking in", withAir.filter(b => b.checkIn === today)], ["stay","Staying", withAir.filter(b => b.checkIn < today && b.checkOut > today)],
+    ["soon","Next 7 days", withAir.filter(b => b.checkIn > today && b.checkIn <= wk)], ["later","Later", withAir.filter(b => b.checkIn > wk)]];
   const cur = tabs.find(t => t[0] === S.todayTab) || tabs.find(t => t[2].length) || tabs[2];
   const none = {out:"Nobody checks out today.", in:"Nobody checks in today.", stay:"Nobody is part-way through a stay.", soon:"No arrivals in the next 7 days.", later:"Nothing booked after the next 7 days."}[cur[0]];
   return welcome() + `<header><h1>${title}</h1><div class="muted" style="margin-top:6px">${WD_LONG[dow(today)]} ${longDate(today)}</div></header>
@@ -734,9 +736,10 @@ function vToday(){
       <textarea id="quick-today" rows="2" autocomplete="off" placeholder="${QUICK_EG}">${esc(S.draft)}</textarea>
       <button type="submit" class="btn primary">Fill in the form</button></form>` : ""}
     ${reqs.length ? `<section class="sec" aria-label="Booking requests"><h2>${reqs.length} ${reqs.length === 1 ? "request" : "requests"} from the website</h2><ul class="pl-list bk-grid">${reqs.map(reqCard).join("")}</ul></section>` : ""}
+    ${vAirbnb()}
     <section class="homes" aria-label="Homes tonight">${home("bottom")}${home("top")}</section>
     <section class="sec" aria-label="Stays"><h2>Stays</h2><div class="pl-chips" role="group" aria-label="Which stays">${tabs.map(([k,l,a]) => `<button type="button" class="pl-chip pick" data-today-tab="${k}" aria-pressed="${k === cur[0]}">${l} (${a.length})</button>`).join("")}</div>
-      ${cur[2].length ? `<ul class="pl-list bk-grid">${cur[2].slice(0,12).map(bkCard).join("")}</ul>` : `<div class="empty">${none}</div>`}</section>
+      ${cur[2].length ? `<ul class="pl-list bk-grid">${cur[2].slice(0,12).map(b => b.air ? airCard(b) : bkCard(b)).join("")}</ul>` : `<div class="empty">${none}</div>`}</section>
     ${todo.length ? `<section class="sec" aria-label="Records to finish"><h2>Records to finish</h2><ul class="todo">${todo.join("")}</ul>${gaps.length > 5 ? `<p class="small muted" style="margin:0">And ${gaps.length - 5} more from the last 30 days. They show here as you finish these.</p>` : ""}</section>` : ""}`;
 }
 function welcome(){
@@ -759,7 +762,7 @@ function reportTable(rows, opts){
     const net = `<td class="n ${c.total.net < 0 ? "bad" : c.total.net > 0 ? "good" : "muted"}">${c.total.net ? signed(c.total.net) : "—"}</td>`;
     const money = `<td class="n">${c.total.income ? tsh(c.total.income) : '<span class="muted">—</span>'}</td><td class="n">${c.total.expense ? tsh(c.total.expense) : '<span class="muted">—</span>'}</td>`;
     if (daily){
-      const occ = k => { const b = occupant(k, x.start); return b ? `<span class="occupant"><span class="sw ${k}"></span>${esc(b.guest || "Guest")}</span>` : '<span class="muted">Vacant</span>'; };
+      const occ = k => { const b = occupant(k, x.start); return b ? `<span class="occupant"><span class="sw ${k}"></span>${esc(b.guest || "Guest")}</span>` : vacant(k, x.start); };
       return `<tr class="click${x.start === today ? " is-today" : ""}" data-day="${x.start}" tabindex="0"><td>${esc(x.label)}</td><td>${occ("bottom")}</td><td>${occ("top")}</td><td class="n">${c.total.stays || "—"}</td><td class="n">${c.total.checkouts || "—"}</td>${money}${net}</tr>`;
     }
     return `<tr><td>${esc(x.label)}</td><td class="n">${c.u.bottom.nights} / ${c.days}</td><td class="n">${c.u.top.nights} / ${c.days}</td><td class="n">${pct(c.total.nights/(c.days*2))}</td><td class="n">${c.total.stays || "—"}</td>${money}${net}</tr>`;
@@ -778,7 +781,7 @@ function dayReport(d){
     const b = occupant(k, d);
     const ins = D().bookings.filter(x => x.unit === k && x.checkIn === d), outs = D().bookings.filter(x => x.unit === k && x.checkOut === d);
     return `<div class="stack" style="gap:6px"><div class="unit-name"><span class="sw ${k}"></span><h3>${UNITS[k]}</h3></div>
-      <dl class="kv"><dt>Tonight</dt><dd>${b ? `<a href="#" data-edit-booking="${esc(b.id)}" class="good" style="text-decoration:none">${esc(b.guest || "Guest")}</a>` : '<span class="muted">Vacant</span>'}</dd>
+      <dl class="kv"><dt>Tonight</dt><dd>${b ? `<a href="#" data-edit-booking="${esc(b.id)}" class="good" style="text-decoration:none">${esc(b.guest || "Guest")}</a>` : vacant(k, d)}</dd>
       <dt>Checking in</dt><dd>${ins.length ? ins.map(x => esc(x.guest || "Guest")).join(", ") : "—"}</dd>
       <dt>Checking out</dt><dd>${outs.length ? outs.map(x => esc(x.guest || "Guest")).join(", ") : "—"}</dd>
       ${b ? `<dt>ID on file</dt><dd>${hasId(b) ? '<span class="pill ok">Yes</span>' : '<span class="pill warn">Missing</span>'}</dd>` : ""}</dl></div>`;
@@ -879,11 +882,11 @@ const MONTHS_LONG = ["January","February","March","April","May","June","July","A
 const longDate = d => +d.slice(8) + " " + MONTHS_LONG[+d.slice(5,7)-1] + " " + d.slice(0,4);
 const calUnits = () => ["bottom","top"].filter(k => !S.calHide[k]);
 const first1 = n => (n || "Guest").trim().split(/\s+/)[0];
-function dayEvents(d){   // what happens on a day, per visible unit
+function dayEvents(d, ext = airEntries()){   // what happens on a day, per visible unit
   const ev = [];
   for (const k of calUnits()){
-    const out = D().bookings.find(b => b.unit === k && b.checkOut === d && isDate(b.checkIn));
-    const occ = occupant(k, d);
+    const out = D().bookings.find(b => b.unit === k && b.checkOut === d && isDate(b.checkIn)) || ext.find(b => b.air === "stay" && b.unit === k && b.checkOut === d);
+    const occ = occupant(k, d) || ext.find(b => b.unit === k && b.checkIn <= d && d < b.checkOut);
     if (out) ev.push({kind:"out", unit:k, b:out});
     if (occ) ev.push({kind: occ.checkIn === d ? "in" : "stay", unit:k, b:occ});
     else ev.push({kind:"free", unit:k});
@@ -893,6 +896,7 @@ function dayEvents(d){   // what happens on a day, per visible unit
 }
 function calCard(e, d){
   if (e.kind === "free") return `<li class="pl-card free"><div><span class="pl-tag ${e.unit}">${UNITS[e.unit]}</span><div class="small muted" style="margin-top:6px">Free tonight</div></div>${S.canWrite ? `<button type="button" class="pl-btn" data-new-at="${e.unit}|${d}">${ico("plus","xs")} Book</button>` : ""}</li>`;
+  if (e.b.air) return airCard(e.b);
   const b = e.b, n = nightsOf(b), night = Math.min(n, daysBetween(b.checkIn, d) + 1);
   const share = e.kind === "out" ? 100 : n ? Math.round(night / n * 100) : 0;
   const tag = e.kind === "in" ? `<span class="pl-tag in">${ico("login","xs")} Check-in</span>` : e.kind === "out" ? `<span class="pl-tag outk">${ico("logout","xs")} Check-out</span>` : `<span class="pl-tag stay">Night ${night} of ${n}</span>`;
@@ -907,7 +911,7 @@ function vCalendar(){
   const ym = S.anchor.slice(0,7), first = ym + "-01", last = ym + "-" + pad(dim(ym));
   const start = weekStart(first), endW = addDays(weekStart(last), 7);
   if (!S.calSel || S.calSel < start || S.calSel >= endW) S.calSel = today.slice(0,7) === ym ? today : first;
-  const sel = S.calSel, mr = {start:first, end:addMonths(ym,1) + "-01"}, c = calc(mr), units = calUnits();
+  const sel = S.calSel, ext = airEntries(), mr = {start:first, end:addMonths(ym,1) + "-01"}, c = calc(mr), units = calUnits();
   const inMonth = b => b.checkIn >= mr.start && b.checkIn < mr.end && units.includes(b.unit);
   const ins = D().bookings.filter(b => isDate(b.checkIn) && inMonth(b)).length;
   const total = daysBetween(start, endW);
@@ -915,18 +919,18 @@ function vCalendar(){
   const bars = {};   // first visible day of each piece -> html
   for (let w = start; w < endW; w = addDays(w,7)) units.forEach((k, lane) => {
     const wEnd = addDays(w,6);
-    for (const b of D().bookings) if (b.unit === k && nightsOf(b) && b.checkIn <= wEnd && b.checkOut >= w){
+    for (const b of D().bookings.concat(ext)) if (b.unit === k && nightsOf(b) && b.checkIn <= wEnd && b.checkOut >= w){
       const s0 = b.checkIn >= w, e0 = b.checkOut <= wEnd, a = s0 ? daysBetween(w, b.checkIn) + .5 : 0, z = e0 ? daysBetween(w, b.checkOut) + .5 : 7, d0 = s0 ? b.checkIn : w;
-      (bars[d0] = bars[d0] || []).push(`<span class="night ${k}${s0 ? " s" : ""}${e0 ? " e" : ""}${b.checkOut < today ? " past" : ""}" aria-hidden="true" style="--l:${lane};left:calc(${s0 ? 50 : 0}% + ${s0 ? 2 : 0}px);width:calc(${(z-a)*100}% + ${Math.floor(z-a) - (s0 ? 2 : 0) - (e0 ? 2 : 0)}px)">${z - a >= 1 ? esc(first1(b.guest)) : ""}</span>`);
+      (bars[d0] = bars[d0] || []).push(`<span class="night ${b.air === "block" ? "shut" : k}${s0 ? " s" : ""}${e0 ? " e" : ""}${b.checkOut < today ? " past" : ""}" aria-hidden="true" style="--l:${lane};left:calc(${s0 ? 50 : 0}% + ${s0 ? 2 : 0}px);width:calc(${(z-a)*100}% + ${Math.floor(z-a) - (s0 ? 2 : 0) - (e0 ? 2 : 0)}px)">${z - a >= 1 ? esc(first1(b.guest)) : ""}</span>`);
     }
   });
   for (let d = start; d < endW; d = addDays(d,1), i++){
-    const ev = dayEvents(d).filter(e => e.kind !== "free"), out = d.slice(0,7) !== ym;
-    const busy = ev.map(e => `${e.kind === "in" ? "check-in" : e.kind === "out" ? "check-out" : "staying"} ${first1(e.b.guest)}, ${UNIT_SHORT[e.unit]}`);
+    const ev = dayEvents(d, ext).filter(e => e.kind !== "free"), out = d.slice(0,7) !== ym;
+    const busy = ev.map(e => e.b.air === "block" ? `closed on Airbnb, ${UNIT_SHORT[e.unit]}` : `${e.kind === "in" ? "check-in" : e.kind === "out" ? "check-out" : "staying"} ${first1(e.b.guest)}, ${UNIT_SHORT[e.unit]}`);
     cells += `<div class="pl-cell${i >= total - 7 ? " last" : ""}" role="gridcell"><button type="button" class="pl-day${out ? " out" : ""}${d === today ? " today" : ""}" data-cal-day="${d}" tabindex="${d === sel ? 0 : -1}" aria-selected="${d === sel}"${d === today ? ' aria-current="date"' : ""} aria-label="${WD_LONG[dow(d)]} ${longDate(d)}${busy.length ? ": " + esc(busy.join("; ")) : ", both units free"}">
       <span class="pl-n">${+d.slice(8)}</span></button>${(bars[d] || []).join("")}</div>`;
   }
-  const dayEv = dayEvents(sel), happening = dayEv.filter(e => e.kind !== "free").length;
+  const dayEv = dayEvents(sel, ext), happening = dayEv.filter(e => e.kind !== "free").length;
   const chip = k => `<button type="button" class="pl-chip" data-cal-unit="${k}" aria-pressed="${!S.calHide[k]}"><span class="dot ${k}"></span>${UNITS[k]} <span class="muted">${c.u[k].nights} nights, ${pct(c.u[k].occ)}</span></button>`;
   return `<section class="plain" aria-label="Calendar">
     <header class="pl-head">
@@ -999,6 +1003,7 @@ function vBookings(){
       ${S.canWrite ? `<div class="pl-tools">${seesMoney() && REQ()?.ready ? `<button type="button" class="pl-btn" data-act="site-settings">Booking site</button>` : ""}<button type="button" class="pl-btn primary" data-act="new-booking">${ico("plus")} Add booking</button></div>` : ""}
     </header>
     ${vRequests()}
+    ${vAirbnb()}
     <div class="bk-filters"><div class="pl-chips" role="group" aria-label="Filter by unit">${unitChips}</div><div class="pl-chips" role="group" aria-label="Filter by source">${srcChips}</div></div>
     <div class="planner">
       <div class="bk-main">${groups.length ? groups.map(([k,label,list]) => `<section class="bk-group" aria-label="${label}"><div class="bk-gh"><h3>${label}</h3><span class="pl-count">${list.length}</span></div><ul class="pl-list bk-grid">${list.map(bkCard).join("")}</ul></section>`).join("")
@@ -1035,7 +1040,7 @@ async function answerRequest(id, status, bookingId = null){
 }
 function reqCard(q){
   const n = daysBetween(q.check_in, q.check_out);
-  const clash = D().bookings.find(b => b.unit === q.unit && isDate(b.checkIn) && isDate(b.checkOut) && b.checkIn < q.check_out && q.check_in < b.checkOut);
+  const clash = D().bookings.concat(airEntries()).find(b => b.unit === q.unit && isDate(b.checkIn) && isDate(b.checkOut) && b.checkIn < q.check_out && q.check_in < b.checkOut);
   const row = (i, l, v) => v ? `<div><dt>${ico(i,"xs")}<span class="sr">${l}</span></dt><dd>${v}</dd></div>` : "";
   const hello = `Hello ${q.name}, thank you for your request to stay at Stay Over Mikocheni (${UNITS[q.unit]}, ${dLabelY(q.check_in)} to ${dLabelY(q.check_out)}, reference ${q.ref}).`;
   const paid = q.status === "clash";
@@ -1066,7 +1071,8 @@ function siteForm(){
       ${fld("sp-wa","WhatsApp number for guests", inp("sp-wa", v.whatsapp ? "+" + v.whatsapp : "", 'inputmode="tel" autocomplete="off" placeholder="+255 7…"'), "Shown publicly on the site")}
     </div>
     <label class="row"><input type="checkbox" id="sp-open"${v.is_open ? " checked" : ""}> Accept bookings on the website</label>
-    ${"pay_online" in v ? `<label class="row"><input type="checkbox" id="sp-pay"${v.pay_online ? " checked" : ""}> Guests pay online and are booked at once</label><p class="hint" style="margin:0">They pay the full amount through Snippe. When this is off, they send a request and pay nothing. Keep the calendar complete: add Airbnb stays as soon as they come in.</p>` : ""}
+    ${"pay_online" in v ? `<label class="row"><input type="checkbox" id="sp-pay"${v.pay_online ? " checked" : ""}> Guests pay online and are booked at once</label><p class="hint" style="margin:0">They pay the full amount through Snippe. When this is off, they send a request and pay nothing. Keep the calendar complete: link Airbnb’s calendar below, or add Airbnb stays as soon as they come in.</p>` : ""}
+    ${AB.ready || S.demo ? `<div class="spread"><div><b>Airbnb calendar</b><div class="small muted">${(air().links || []).every(l => l.linked) ? "Linked for both homes" : "Close dates in both places by themselves"}</div></div><button type="button" class="btn" data-act="airbnb">Open</button></div>` : ""}
     ${sheetActions(false, "Save settings")}</form>`);
 }
 async function submitSite(f){
@@ -1084,6 +1090,125 @@ async function submitSite(f){
     else { const {data, error} = await sb.from("booking_site").update(row).eq("id", 1).select("id"); if (error) throw error; if (!data.length) throw {code:"denied"}; H.log = null; await loadRequests(); }
     closeSheet(true); toast("Booking site updated");
   } catch (e){ btn.disabled = false; formError(errText(e)); }
+}
+
+/* ---------- Airbnb's calendar ----------
+   airbnb_stays holds what Airbnb shows: dates only. A stay that already has a booking (booking_id) is that booking; the others,
+   and nights closed on Airbnb, show as entries of their own until somebody adds the guest's details. */
+const AB = {list:[], links:null, ready:false};
+let demoAB = null;
+const air = () => S.demo ? demoAB : AB;
+const LISTING = {bottom:"1431116376723989927", top:"1432026351914537914"};
+const airOver = (a, b) => a.unit === b.unit && a.checkIn < b.checkOut && b.checkIn < a.checkOut;
+async function loadAirbnb(){
+  if (!sb || !S.user) return;
+  const [a, b] = await Promise.all([sb.from("airbnb_stays").select("*"), seesMoney() ? sb.rpc("airbnb_settings") : {data:null}]);
+  if (a.error || b.error){ console.warn("load airbnb", a.error || b.error); return; }
+  AB.list = a.data; AB.links = b.data; AB.ready = true;
+  if (!S.demo && S.loaded) render();
+}
+// stays without details, and closed nights that no stay of ours covers, in the shape of a booking
+function airEntries(){
+  const mk = (x, over) => ({air:x.kind, airId:x.id, id:"", unit:x.unit, source:"airbnb", guest: x.kind === "stay" ? "Airbnb guest" : "Closed on Airbnb", checkIn:x.check_in, checkOut:x.check_out, missing:!!x.missing_since, ...over});
+  const now = (air()?.list || []).filter(x => !x.gone_at);
+  let stays = now.filter(x => x.kind === "stay" && !x.booking_id).map(x => mk(x));
+  stays = stays.filter(x => !(x.missing && stays.some(y => !y.missing && airOver(x, y))));
+  const real = D().bookings.filter(b => isDate(b.checkIn) && isDate(b.checkOut)).concat(stays), shut = [];
+  for (const x of now) if (x.kind === "block"){
+    let at = x.check_in;
+    for (const b of real.filter(b => airOver(b, {unit:x.unit, checkIn:x.check_in, checkOut:x.check_out})).sort((a,b) => a.checkIn.localeCompare(b.checkIn))){
+      if (b.checkIn > at) shut.push(mk(x, {checkIn:at, checkOut:b.checkIn}));
+      if (b.checkOut > at) at = b.checkOut;
+    }
+    if (at < x.check_out) shut.push(mk(x, {checkIn:at}));
+  }
+  return stays.concat(shut);
+}
+const airAt = (unit, d) => airEntries().find(b => b.unit === unit && b.checkIn <= d && d < b.checkOut) || null;
+const vacant = (unit, d) => `<span class="muted">${airAt(unit, d)?.guest || "Vacant"}</span>`;
+const airStays = () => airEntries().filter(b => b.air === "stay" && b.checkOut >= addDays(today, -30)).sort((a,b) => a.checkIn.localeCompare(b.checkIn));
+// stays whose booking says something else than Airbnb
+function airDiffer(){
+  return (air()?.list || []).filter(x => x.booking_id).map(x => ({x, b:D().bookings.find(b => b.id === x.booking_id)})).filter(({x, b}) => b && x.check_out > today &&
+    (x.gone_at ? x.kept !== "gone" : !x.missing_since && (b.checkIn !== x.check_in || b.checkOut !== x.check_out) && x.kept !== x.check_in + "/" + x.check_out));
+}
+const airCard = b => { const n = nightsOf(b), stay = b.air === "stay";
+  return `<li class="pl-card"><div class="row" style="gap:6px"><span class="pl-tag ${b.unit}">${UNIT_SHORT[b.unit]}</span><span class="pl-tag ${stay ? "outk" : "stay"}">${stay ? "Details needed" : "Airbnb"}</span></div>
+    <h4>${b.guest}</h4><dl class="pl-dl"><div><dt>${ico("clock","xs")}<span class="sr">Dates</span></dt><dd>${dLabel(b.checkIn)} → ${dLabel(b.checkOut)} · ${n} ${n === 1 ? "night" : "nights"}</dd></div></dl>
+    ${stay ? (S.canWrite ? `<div class="row" style="margin-top:12px"><button type="button" class="pl-btn primary" data-air-add="${b.airId}">Add details</button></div>` : "")
+      : `<div class="small muted">Guests can’t book these nights on the website. Open them on Airbnb to free them here.</div>`}</li>`; };
+function airDifferCard({x, b}){
+  const btn = (k, l, cls = "") => `<button type="button" class="pl-btn ${cls}" data-air-${k}="${x.id}">${l}</button>`;
+  return `<li class="pl-card"><div class="row" style="gap:6px"><span class="pl-tag ${x.unit}">${UNIT_SHORT[x.unit]}</span><span class="pl-tag outk">${x.gone_at ? "Cancelled on Airbnb?" : "Dates differ"}</span></div>
+    <h4>${esc(b.guest || "Guest")}</h4><div class="small">${x.gone_at ? `Airbnb no longer shows this stay, ${dLabel(b.checkIn)} → ${dLabel(b.checkOut)}. If it was cancelled, delete the booking to free the dates.` : `Airbnb shows ${dLabel(x.check_in)} → ${dLabel(x.check_out)}. Our booking says ${dLabel(b.checkIn)} → ${dLabel(b.checkOut)}.`}</div>
+    ${S.canWrite ? `<div class="row" style="margin-top:12px">${x.gone_at ? (seesMoney() ? btn("delete", "Delete booking") : "") + btn("keep", "Keep booking") : btn("dates", "Use Airbnb’s dates", "primary") + btn("keep", "Keep ours")}</div>${x.gone_at && !seesMoney() ? `<div class="small muted" style="margin-top:8px">Only the owner or a manager can delete it.</div>` : ""}` : ""}</li>`;
+}
+const airStale = l => l.linked && (l.error || l.checkedAt) && (!l.okAt || Date.now() - Date.parse(l.okAt) > 3*36e5);
+function vAirbnb(){
+  const add = airStays(), dif = airDiffer(), bad = S.canWrite ? (air()?.links || []).filter(airStale) : [];
+  if (!add.length && !dif.length && !bad.length) return "";
+  return `<section class="bk-group" aria-label="From Airbnb"><div class="bk-gh"><h3>From Airbnb</h3><span class="pl-count">${add.length + dif.length}</span></div>
+    ${bad.map(l => `<div class="warnbox row" style="justify-content:space-between"><span>${UNITS[l.unit]}: Airbnb’s calendar can’t be read, so new Airbnb stays may be missing here.</span><button type="button" class="pl-btn" data-act="airbnb">Check the link</button></div>`).join("")}
+    ${add.length + dif.length ? `<ul class="pl-list bk-grid">${dif.map(airDifferCard).join("")}${add.map(airCard).join("")}</ul>` : ""}</section>`;
+}
+const since = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 6e4)); const f = (n, w) => `${n} ${w}${n === 1 ? "" : "s"} ago`; return m < 1 ? "just now" : m < 60 ? f(m, "minute") : m < 2880 ? f(Math.round(m/60), "hour") : f(Math.round(m/1440), "day"); };
+const AIR_ERR = {format:"The link opened, but it isn’t an Airbnb calendar. Copy it again.", address:"The link leads away from Airbnb. Copy it again.", "no answer":"Airbnb didn’t answer. Stayover keeps trying."};
+function airState(l){
+  if (!l.linked) return `<span class="muted">Not linked yet.</span>`;
+  if (l.error) return `<span class="bad">${AIR_ERR[l.error] || "Airbnb refused the link. Copy it again from Airbnb."}</span>${l.okAt ? ` Last read ${since(l.okAt)}.` : ""}`;
+  return l.okAt ? `<span class="good">Linked.</span> Airbnb’s calendar was read ${since(l.okAt)}.` : `<span class="muted">Saved. Not read yet.</span>`;
+}
+function airbnbSheet(msg = ""){
+  const links = air()?.links || [], base = window.STAYOVER_CONFIG.supabaseUrl + "/functions/v1/stay-pay/calendar/";
+  openSheet(`<form class="f" id="air-form"><div><span class="eyebrow">Airbnb</span><h2>Airbnb calendar</h2></div>
+    <p class="hint" style="margin:0">Dates taken in one calendar close in the other. Stayover reads Airbnb every 15 minutes. Airbnb reads Stayover about every 3 hours.</p>
+    <details class="small"><summary>Where to find this on Airbnb</summary><ol style="margin:8px 0 0;padding-left:22px;display:grid;gap:6px"><li>On a computer, open <a href="https://www.airbnb.com/hosting/calendar" target="_blank" rel="noopener">your Airbnb calendar</a> and choose the home.</li><li>Click Availability. Under “Connect calendars”, click “Connect to another website”.</li><li>Copy the Airbnb calendar link and paste it here, then tap Save.</li><li>Copy Stayover’s link from here, paste it into Airbnb’s calendar address field, name it Stayover and click “Add calendar”.</li><li>Do the same for the other home.</li></ol></details>
+    ${links.map(l => `<fieldset style="border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0;display:grid;gap:10px;min-width:0"><legend style="font-weight:600;padding:0 6px">${UNITS[l.unit]}</legend>
+      ${fld("air-" + l.unit, "1. Airbnb’s link", inp("air-" + l.unit, "", `inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${l.linked ? "Saved. Paste a new link to replace it" : "https://www.airbnb.com/calendar/ical/…"}"`))}
+      <div class="small" role="status">${airState(l)}${l.linked ? ` <button type="button" class="btn sm" data-air-unlink="${l.unit}">Remove link</button>` : ""}</div>
+      <div class="fld"><label for="our-${l.unit}">2. Stayover’s link, for Airbnb</label><div class="row" style="flex-wrap:nowrap"><input id="our-${l.unit}" readonly value="${esc(base + l.token + ".ics")}" style="min-width:0;flex:1"><button type="button" class="btn" data-air-copy="our-${l.unit}">Copy</button></div></div>
+      <div class="small muted">${l.readAt ? `This link was last opened ${since(l.readAt)}.` : "Airbnb has not opened this link yet."}</div></fieldset>`).join("")}
+    <p class="hint" style="margin:0">Keep these links private: anyone who has one can see which dates are taken. Nights you close on Airbnb, and nights its own rules close (such as advance notice), also close on the website.</p>
+    ${msg ? `<div class="okbox" role="status">${msg}</div>` : ""}
+    <div id="form-err"></div><div class="sheet-actions"><div class="row"><button type="submit" class="btn primary">Save</button>${links.some(l => l.linked) ? `<button type="button" class="btn" data-act="airbnb-check">Check now</button>` : ""}<button type="button" class="btn ghost" data-act="close">Close</button></div></div></form>`);
+}
+async function airbnbOpen(){ if (!S.demo) await loadAirbnb().catch(() => {}); if (!air()?.links) return toast("Couldn’t load the Airbnb settings. Try again."); airbnbSheet(); }
+async function airbnbRead(msg){
+  if (!S.demo){ const {error} = await sb.functions.invoke("stay-pay", {body:{action:"airbnb"}}); if (error) console.warn("airbnb", error); await loadAirbnb(); }
+  if ($("#air-form")) airbnbSheet(msg);
+}
+async function submitAirbnb(f){
+  const todo = ["bottom","top"].map(u => [u, f.querySelector("#air-" + u)?.value.trim()]).filter(x => x[1]);
+  formError("");
+  if (!todo.length) return formError("Paste a link first.");
+  for (const [u, url] of todo) if (url.includes(LISTING[u === "top" ? "bottom" : "top"])) return formError(`The link for the ${UNITS[u].toLowerCase()} belongs to the other home.`);
+  if (S.demo) return formError("Links can’t be saved in the sample view.");
+  const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
+  try {
+    for (const [u, url] of todo){
+      const {data, error} = await sb.rpc("set_airbnb_link", {p_unit:u, p_url:url}); if (error) throw error;
+      if (data !== "ok"){ btn.disabled = false; return formError(data === "same" ? "Both homes have the same link. Each home has its own on Airbnb." : `${UNITS[u]}: this isn’t an Airbnb calendar link. It starts with https://www.airbnb.com/calendar/ical/ and contains .ics.`); }
+    }
+    H.log = null; await airbnbRead("Saved.");
+  } catch (e){ btn.disabled = false; formError(errText(e)); }
+}
+async function airDo(el, what, id){
+  const x = air().list.find(y => y.id === id), b = x && D().bookings.find(y => y.id === x.booking_id);
+  if (!x) return;
+  if (what === "add") return bookingForm(null, {unit:x.unit, source:"airbnb", checkIn:x.check_in, checkOut:x.check_out});
+  if (!b) return;
+  if (what === "delete" && !el.classList.contains("armed")){ el.classList.add("armed"); el.textContent = "Tap again to delete"; setTimeout(() => { if (el.isConnected){ el.classList.remove("armed"); el.textContent = "Delete booking"; } }, 4000); return; }
+  el.disabled = true;
+  try {
+    if (what === "dates"){ await save("bookings", b.id, {...b, checkIn:x.check_in, checkOut:x.check_out, updatedAt:new Date().toISOString()}); toast("Dates changed to Airbnb’s"); }
+    else if (what === "delete"){ await remove("bookings", b.id); toast("Moved to History → Recently deleted. You can restore it for 30 days."); }
+    else {
+      if (S.demo) x.kept = x.gone_at ? "gone" : x.check_in + "/" + x.check_out;
+      else { const {error} = await sb.rpc("airbnb_keep", {p_id:id}); if (error) throw error; }
+      toast("Kept as it is");
+    }
+    if (S.demo) render(); else await loadAirbnb();
+  } catch (e){ el.disabled = false; toast(errText(e)); }
 }
 
 function vMoney(){
@@ -1570,7 +1695,7 @@ function updBooking(){
   const n = isDate(ci) && isDate(co) ? daysBetween(ci,co) : 0;
   $("#b-calc").innerHTML = n > 0 ? `<b>${n} night${n > 1 ? "s" : ""}</b> · ${amt ? tsh(amt/n) + " per night" : "no amount yet"}${fees ? ` · ${tsh((amt-fees)/n)} per night after fees` : ""}` : `<span class="bad">Check-out must be after check-in.</span>`;
   const unit = $("#unit").value, id = f.dataset.id;
-  const clash = n > 0 ? D().bookings.find(b => b.id !== id && b.unit === unit && isDate(b.checkIn) && isDate(b.checkOut) && b.checkIn < co && ci < b.checkOut) : null;
+  const clash = n > 0 ? D().bookings.concat($("#source").value === "airbnb" ? [] : airEntries()).find(b => b.id !== id && b.unit === unit && isDate(b.checkIn) && isDate(b.checkOut) && b.checkIn < co && ci < b.checkOut) : null;
   $("#b-warn").innerHTML = clash ? `<div class="warnbox">Overlaps with ${esc(clash.guest || "another guest")} (${dLabel(clash.checkIn)} → ${dLabel(clash.checkOut)}) in the ${UNITS[unit]}.</div>` : "";
   const u = usageOf({meterStart:$("#meterStart").value, meterEnd:$("#meterEnd").value, meterTopup:$("#meterTopup").value});
   const raw = num($("#meterStart").value) != null && num($("#meterEnd").value) != null;
@@ -1743,7 +1868,7 @@ function setRows(table, rows){
 }
 async function refresh(table){
   if (!sb || !S.user) return;
-  try { setRows(table, await fetchAll(table)); if (!S.demo) render(); } catch (e){ console.warn("load " + table, e); }
+  try { const [rows] = await Promise.all([fetchAll(table), table === "bookings" && AB.ready ? loadAirbnb().catch(() => {}) : 0]); setRows(table, rows); if (!S.demo) render(); } catch (e){ console.warn("load " + table, e); }
 }
 async function save(coll, id, data){
   if (S.demo){ const arr = demoData[coll]; const i = arr.findIndex(x => x.id === id); const row = {id, ...data}; if (i >= 0) arr[i] = row; else arr.push(row); render(); return; }
@@ -1908,6 +2033,14 @@ document.addEventListener("click", async ev => {
     if (!el.classList.contains("armed")){ el.classList.add("armed"); el.textContent = d.word === "Refunded" ? "Tap again: money sent back" : "Tap again to decline"; setTimeout(() => { if (el.isConnected){ el.classList.remove("armed"); el.textContent = d.word; } }, 4000); return; }
     el.disabled = true; try { await answerRequest(d.reqDecline, "declined"); toast(d.word === "Refunded" ? "Closed as refunded" : "Declined. Let the guest know on WhatsApp or by phone."); } catch (e){ el.disabled = false; toast(errText(e)); } return;
   }
+  for (const k of ["Add","Dates","Keep","Delete"]) if (d["air" + k]) return airDo(el, k.toLowerCase(), d["air" + k]);
+  if (d.airCopy){ const i = $("#" + d.airCopy); i.select(); try { await navigator.clipboard.writeText(i.value); toast("Copied"); } catch (e){ toast("Press and hold the link to copy it"); } return; }
+  if (d.airUnlink){
+    if (!el.classList.contains("armed")){ el.classList.add("armed"); el.textContent = "Tap again to remove"; setTimeout(() => { if (el.isConnected){ el.classList.remove("armed"); el.textContent = "Remove link"; } }, 4000); return; }
+    if (S.demo) return; el.disabled = true;
+    const {error} = await sb.rpc("set_airbnb_link", {p_unit:d.airUnlink, p_url:""}); if (error){ el.disabled = false; return formError(errText(error)); }
+    H.log = null; await loadAirbnb(); return airbnbSheet("Link removed. Your bookings are still here. Disconnect Stayover on Airbnb too.");
+  }
   if (d.reqReopen){ el.disabled = true; try { await answerRequest(d.reqReopen, "new"); toast("Request reopened"); } catch (e){ el.disabled = false; toast(errText(e)); } return; }
   if (d.bkUnit){ S.filt.unit = d.bkUnit; return render(); }
   if (d.bkSrc){ S.filt.source = d.bkSrc; return render(); }
@@ -1924,6 +2057,8 @@ document.addEventListener("click", async ev => {
   switch (d.act){
     case "new-booking": return bookingForm();
     case "site-settings": return siteForm();
+    case "airbnb": return airbnbOpen();
+    case "airbnb-check": el.disabled = true; el.textContent = "Checking…"; return airbnbRead("Checked.");
     case "alerts": return alertsSheet();
     case "alerts-on": return alertsOn(el);
     case "alerts-off": el.disabled = true; await alertsOff().catch(() => {}); return alertsSheet();
@@ -1932,7 +2067,7 @@ document.addEventListener("click", async ev => {
     case "new-rec": return recForm();
     case "close": return closeSheet();
     case "export": return exportExcel(el);
-    case "demo-on": demoData = makeDemo(); demoRQ = makeDemoRequests(); demoTrash = {bookings:[], transactions:[], recurring:[]}; S.demo = true; resetTeam(); H.log = null; showApp(); return render();
+    case "demo-on": demoData = makeDemo(); demoRQ = makeDemoRequests(); demoAB = makeDemoAirbnb(); demoTrash = {bookings:[], transactions:[], recurring:[]}; S.demo = true; resetTeam(); H.log = null; showApp(); return render();
     case "demo-off": S.demo = false; demoData = null; resetTeam(); H.log = null; if (!S.user) return showAuth(); return render();
     case "history-reload": H.log = null; H.error = ""; return render();
     case "team-add": return teamAddSheet();
@@ -1969,6 +2104,7 @@ document.addEventListener("submit", ev => {
   if (ev.target.id === "team-add-form") return submitTeamAdd(ev.target);
   if (ev.target.id === "team-edit-form") return submitTeamEdit(ev.target);
   if (ev.target.id === "site-form") return submitSite(ev.target);
+  if (ev.target.id === "air-form") return submitAirbnb(ev.target);
   if (ev.target.id === "quick-form"){ const t = S.draft.trim(); return readLuku(t) ? txForm(null, {type:"expense", cat:"electricity", luku:t}) : bookingForm(null, {quick:t}); }
   submitForm(ev.target);
 });
@@ -2000,6 +2136,10 @@ function openFromLink(){
 function makeDemoRequests(){
   const mk = (i, unit, a, n, guests, name, phone, note) => ({id:"demo-q" + i, ref:"SODEMO" + i, unit, check_in:addDays(today, a), check_out:addDays(today, a + n), guests, name, phone, email:null, note, quoted:null, status:"new", booking_id:null, handled_at:null, created_at:new Date(Date.now() - i*36e5).toISOString()});
   return {ready:true, site:{is_open:true, pay_online:false, price_bottom:null, price_top:null, min_nights:1, whatsapp:null}, list:[mk(1,"top",40,3,2,"Rehema D.","+255 700 000 001","We arrive around 16:00."), mk(2,"bottom",45,2,4,"Carlos V.","+255 700 000 002",null)]};
+}
+function makeDemoAirbnb(){
+  const mk = (i, unit, kind, a, n) => ({id:"demo-ab" + i, unit, kind, check_in:addDays(today, a), check_out:addDays(today, a + n), booking_id:null, kept:null, missing_since:null, gone_at:null});
+  return {ready:true, list:[mk(1,"bottom","stay",50,3), mk(2,"top","block",55,2)], links:["bottom","top"].map(unit => ({unit, linked:false, token:"sample", okAt:null, error:null, readAt:null}))};
 }
 function makeDemo(){
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -2195,7 +2335,7 @@ async function loadHistory(){
 }
 const FIELD = {guest:"Guest", phone:"Phone", unit:"Unit", source:"Source", checkIn:"Check-in", checkOut:"Check-out", amount:"Amount", fees:"Fees", guests:"Guests",
   idType:"ID type", idNumber:"ID number", idDocs:"ID files", meterStart:"Meter in", meterTopup:"Top-up", meterEnd:"Meter out", notes:"Notes", origin:"From", agent:"Agent",
-  type:"Type", category:"Category", date:"Date", note:"Note", kwh:"kWh", day:"Day", role:"Role", full_name:"Name", removed_at:"Removed", status:"Answer", price_bottom:"Bottom price", price_top:"Top price", min_nights:"Shortest stay", whatsapp:"WhatsApp", pay_online:"Pay online", is_open:"Accepting requests"};
+  type:"Type", category:"Category", date:"Date", note:"Note", kwh:"kWh", day:"Day", role:"Role", full_name:"Name", removed_at:"Removed", status:"Answer", price_bottom:"Bottom price", price_top:"Top price", min_nights:"Shortest stay", whatsapp:"WhatsApp", pay_online:"Pay online", is_open:"Accepting requests", linked:"Linked"};
 function fmtVal(k, v){
   if (v == null || v === "") return "—";
   if (k === "amount" || k === "fees") return tsh(v);
@@ -2213,6 +2353,7 @@ function describeRecord(table, rec){
   if (table === "profiles") return `Team member · ${rec && rec.full_name || ""}`;
   if (table === "booking_requests") return `Website request · ${d.name || ""} · ${UNIT_SHORT[d.unit] || ""} ${dLabel(d.check_in)} → ${dLabel(d.check_out)}`;
   if (table === "booking_site") return "Booking site settings";
+  if (table === "airbnb_links") return `Airbnb calendar link · ${UNIT_SHORT[d.unit] || ""}`;
   if (table === "booking_payments") return `Online payment · ${tsh(d.amount)}`;
   if (table === "team") return `Team · ${d.email || ""}`;
   return table;
@@ -2337,12 +2478,13 @@ async function start(user){
     S.demo = false; S.loaded = false;
     showApp(); render();
     await Promise.all(COLLS.map(t => fetchAll(t).then(rows => setRows(t, rows)).catch(e => console.warn("load " + t, e))));
-    await loadRequests().catch(e => console.warn("load requests", e));
+    await Promise.all([loadRequests().catch(e => console.warn("load requests", e)), loadAirbnb().catch(e => console.warn("load airbnb", e))]);
     S.loaded = true; render(); openFromLink();
     let pending = {};
     channel = sb.channel("stayover-live");
     for (const t of COLLS) channel.on("postgres_changes", {event:"*", schema:"public", table:t}, () => { clearTimeout(pending[t]); pending[t] = setTimeout(() => refresh(t), 400); });
     if (RQ.ready) channel.on("postgres_changes", {event:"*", schema:"public", table:"booking_requests"}, () => { clearTimeout(pending.rq); pending.rq = setTimeout(() => loadRequests().catch(() => {}), 400); });
+    if (AB.ready) channel.on("postgres_changes", {event:"*", schema:"public", table:"airbnb_stays"}, () => { clearTimeout(pending.ab); pending.ab = setTimeout(() => loadAirbnb().catch(() => {}), 400); });
     channel.subscribe();
     if (S.needPw) pwSheet(true);
   })();
@@ -2353,6 +2495,7 @@ function signedOut(){
   S.user = null; S.role = null; S.loaded = false; closeSheet(true); resetTeam();
   for (const t of COLLS){ live[t] = []; trash[t] = []; }
   RQ.list = []; RQ.site = null; RQ.ready = false;
+  AB.list = []; AB.links = null; AB.ready = false;
   H.log = null;
   for (const k in urlCache) delete urlCache[k];
   if (!S.demo) showAuth("You’re signed out.");

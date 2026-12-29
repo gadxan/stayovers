@@ -24,7 +24,7 @@ const LIB = `window.supabase = {createClient(){
     if (k === "then"){ const r = run(o); return r.then.bind(r); }
     return (...a) => { if (k === "eq") o.eq.push(a); else if (["insert","update","upsert","delete"].includes(k)){ o.op = k; o.row = a[0]; } else if (/ingle$/.test(k)) o.one = true; return p; }; }}); return p; };
   const ch = {on:() => ch, subscribe:() => ch};
-  return {from, channel:() => ch, removeChannel(){}, rpc:async () => ({data:null}), storage:{from:() => ({})},
+  return {from, channel:() => ch, removeChannel(){}, rpc:async (name, args) => (await fetch("/owner-rpc/" + name, {method:"POST", body:JSON.stringify(args || {})})).json(), storage:{from:() => ({})},
     functions:{invoke:async (n, {body}) => ({data:await (await fetch("/functions/v1/" + n, {method:"POST", body:JSON.stringify(body)})).json()})},
     auth:{onAuthStateChange(f){ setTimeout(() => f("INITIAL_SESSION", {user:{id:"${owner.id}", email:"owner@example.com"}})); }, signOut:async () => ({})}};
 }};`;
@@ -60,6 +60,14 @@ createServer(async (req, res) => {
   const out = (s, t, b) => { res.writeHead(s, { "content-type": t, ...headers }); res.end(b); };
   try {
     if (u.pathname.startsWith("/rest/v1/rpc/")) return out(200, "application/json", JSON.stringify(await callRpc(pool, "anon", u.pathname.split("/").pop(), JSON.parse(await body(req) || "{}"))));
+    if (u.pathname.startsWith("/owner-rpc/")) { let x; try { x = { data: await callRpc(pool, "authenticated", u.pathname.split("/").pop(), JSON.parse(await body(req)), owner.id), error: null }; } catch (e) { x = { data: null, error: { code: e.code, message: e.message } }; } return out(200, "application/json", JSON.stringify(x)); }
+    // what the pretend Airbnb shows: POST /airbnb/111 with lines "uid kind from to" (days from today); ?later=1 also lets 11 minutes pass
+    if (u.pathname.startsWith("/airbnb/")) {
+      const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+      w.airbnb[u.pathname.split("/").pop() + ".ics"] = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + (await body(req)).split("\n").filter(Boolean).map((l) => { const [id, k, a, b] = l.split(" "); return `BEGIN:VEVENT\r\nUID:${id}@airbnb.com\r\nDTSTART;VALUE=DATE:${day(+a)}\r\nDTEND;VALUE=DATE:${day(+b)}\r\nSUMMARY:${k === "stay" ? "Reserved" : "Airbnb (Not available)"}\r\nEND:VEVENT\r\n`; }).join("") + "END:VCALENDAR\r\n";
+      await q("update airbnb_links set checked_at = null"); if (u.searchParams.has("later")) await q("update airbnb_stays set missing_since = missing_since - interval '11 minutes'");
+      return out(200, "text/plain", "ok");
+    }
     if (u.pathname === "/db") return out(200, "application/json", JSON.stringify(await table(JSON.parse(await body(req)))));
     if (u.pathname.startsWith("/functions/v1/stay-pay")) {
       const r = await h(new Request(base + req.url, { method: req.method, headers: req.headers, body: req.method === "POST" ? await body(req) : undefined }));

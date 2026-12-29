@@ -26,6 +26,8 @@ Checked on 25 Nov 2026 against the live project. "Backed up" means it is in the 
 | 20 | Phones that get alerts | `public.push_subscriptions` | from 27 Dec 2026 | ✅ | One row per phone; removed when alerts are turned off |
 | 21 | The keys that sign phone alerts and WhatsApp messages, and the address that sends the WhatsApp messages | `public.server_keys` | 3 rows | ✅ | Made by the server itself; nobody can read it through the app. If it is lost, people turn alerts on again, and the owner's WhatsApp sender needs the new public key |
 | 22 | Which WhatsApp messages were sent | `public.booking_alerts` | from 29 Dec 2026 | ✅ | Request number, kind and time only |
-| 23 | Payment function | Supabase Edge Function `stay-pay` | — | Code in GitHub | Redeploy from `supabase/functions/stay-pay` |
+| 23 | Payment and Airbnb calendar function | Supabase Edge Function `stay-pay` | — | Code in GitHub | Redeploy from `supabase/functions/stay-pay` |
+| 24 | The two private Airbnb calendar links, and the secret part of our own two links | `public.airbnb_links` | 2 rows | ✅ | Nobody can read it through the app. If it is lost, copy the links from Airbnb again and paste ours into Airbnb again |
+| 25 | What Airbnb's calendar shows: dates, stay or closed, reservation code | `public.airbnb_stays` | from 29 Dec 2026 | ✅ | A copy; it is read again every 15 minutes. No guest names or amounts |
 
 Nothing else stores Stayover data: there are no other databases, spreadsheets or servers.

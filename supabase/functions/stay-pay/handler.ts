@@ -6,6 +6,8 @@
 //   POST {action:"alert-key"}    the public key that our WhatsApp messages are signed with
 //   POST {action:"tell"}         a guest sent a booking request: tell the owner (nothing in the call is used)
 //   POST /webhook                Snippe tells us that something was paid
+//   POST {action:"airbnb"}       read Airbnb's calendars now (called every 15 minutes; at most once a minute)
+//   GET  /calendar/<secret>.ics  our calendar for Airbnb: dates only, one address per home
 //   GET  ?new                    the latest paid stays for the phone widget: unit and dates only
 //
 // Security:
@@ -17,6 +19,7 @@
 //    still open (each at most every 10 seconds), as the phone widget does too.
 //  - The Snippe keys are Supabase secrets. They are never written to a log or sent to a browser.
 import { newVapid, send, signed, type Sub, type Vapid } from "./push.ts";
+import { fetchCalendar, writeCalendar } from "./airbnb.ts";
 
 export type Deps = { env: (k: string) => string | undefined; fetch: typeof fetch; later: (p: Promise<unknown>) => void };
 type Row = Record<string, any>;
@@ -92,6 +95,17 @@ export function makeHandler({ env, fetch, later }: Deps) {
   }
   const tellLater = () => later(tell().catch((e) => console.warn("whatsapp alerts", e.message)));
 
+  // Reads Airbnb's calendars. When one cannot be read, the dates that we know stay taken, and the app says so.
+  async function airbnb(unit: string | null, gap: string) {
+    await Promise.all((await rpc("airbnb_to_check", { p_unit: unit, p_gap: gap }) as Row[]).map(async (l) => {
+      let events: Row[] | null = null, error: string | null = null;
+      try { events = await fetchCalendar(l.url, fetch); }
+      catch (e) { const m = (e as Error).message; error = /^(http \d+|format|address)$/.test(m) ? m : "no answer"; console.warn("airbnb calendar", l.unit, error); } // never the link
+      await rpc("airbnb_store", { p_unit: l.unit, p_url: l.url, p_events: events, p_error: error });
+    }));
+  }
+  const freshAirbnb = (unit: string | null) => airbnb(unit, "60 seconds").catch((e) => console.warn("airbnb", e.message)); // a sale never waits for a repair
+
   // Ask Snippe about one payment page. The booking is made here, and nowhere else.
   async function check(p: Row, hint: Row = {}) {
     if (!apiKey(p.live)) return;
@@ -100,6 +114,7 @@ export function makeHandler({ env, fetch, later }: Deps) {
     if (typeof s.livemode === "boolean" && s.livemode !== p.live) throw new Error("live and test mode are mixed up");
     if (s.status === "expired" || s.status === "cancelled") return void await rpc("close_payment", { p_id: p.id });
     if (s.status !== "completed" || (s.currency || "TZS") !== "TZS") return;
+    await freshAirbnb(null); // Airbnb may have sold the dates while the guest was paying
     const c = await rpc("confirm_payment", { p_id: p.id, p_amount: Number(s.amount), p_fees: Number(hint.fees) || 0, p_channel: String(hint.channel || "").slice(0, 60) || null });
     if (c.state === "short") return void console.error("paid less than the price, reference", p.reference);
     if (!c.first) return;
@@ -120,6 +135,7 @@ export function makeHandler({ env, fetch, later }: Deps) {
     if (!apiKey(live)) return json({ ok: false, error: "closed" });
     const s = (k: string, n: number) => typeof b[k] === "string" ? b[k].slice(0, n) : "";
     const date = (k: string) => /^\d{4}-\d{2}-\d{2}$/.test(b[k]) && !isNaN(Date.parse(b[k] + "T00:00:00Z")) && new Date(b[k] + "T00:00:00Z").toISOString().startsWith(b[k]) ? b[k] : null;
+    if (UNIT[b.unit]) await freshAirbnb(b.unit);
     const r = await rpc("start_online_booking", { p_unit: s("unit", 10), p_check_in: date("checkIn"), p_check_out: date("checkOut"), p_guests: Number.isInteger(b.guests) && b.guests > 0 && b.guests < 100 ? b.guests : null,
       p_name: s("name", 200), p_phone: s("phone", 60), p_email: s("email", 200), p_note: s("note", 700), p_live: live });
     if (!r.ok) return json(r);
@@ -193,6 +209,11 @@ export function makeHandler({ env, fetch, later }: Deps) {
     const u = new URL(req.url);
     try {
       if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+      const cal = /\/calendar\/([0-9a-f]{64})\.ics$/.exec(u.pathname);
+      if (cal && (req.method === "GET" || req.method === "HEAD")) {
+        const stays = await rpc("airbnb_feed", { p_token: cal[1] });
+        return stays ? new Response(writeCalendar(stays), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } }) : json({ error: "not found" }, 404);
+      }
       if (req.method === "GET") {
         if (!u.searchParams.has("new")) return json({ error: "not found" }, 404);
         later(sweep(null, "60 seconds").catch((e) => console.warn("sweep", e.message))); // picks up a payment whose message never came
@@ -214,6 +235,7 @@ export function makeHandler({ env, fetch, later }: Deps) {
       }
       if (b?.action === "alert-key") return json({ key: (await ownKey("alert")).publicKey });
       if (b?.action === "tell") { tellLater(); return json({ ok: true }); }
+      if (b?.action === "airbnb") { await airbnb(null, "60 seconds"); return json({ ok: true }); }
       return json({ error: "bad request" }, 400);
     } catch (e) {
       console.error("stay-pay", (e as Error).message);

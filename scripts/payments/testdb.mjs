@@ -58,7 +58,7 @@ export const ENV = { SUPABASE_URL: "https://db.test", SUPABASE_SECRET_KEYS: '{"d
 
 // a stand-in for Snippe and for the phones' alert services
 export function fakeWorld(pool) {
-  const w = { sessions: new Map(), pushes: [], down: false, pushStatus: 201, told: [], tellStatus: 200 };
+  const w = { sessions: new Map(), pushes: [], down: false, pushStatus: 201, told: [], tellStatus: 200, airbnb: {}, asked: [] };
   const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s });
   w.fetch = async (url, o = {}) => {
     url = String(url);
@@ -80,6 +80,7 @@ export function fakeWorld(pool) {
     }
     if (/push\.apple\.com|fcm\.googleapis/.test(url)) { w.pushes.push({ url, ...o }); return new Response("", { status: w.pushStatus }); }
     if (url === "https://alerts.test/in") { w.told.push(JSON.parse(o.body).token); return new Response("", { status: w.tellStatus }); }
+    if (/\.airbnb\.[a-z.]+\//.test(url)) { w.asked.push(url); const a = w.airbnb[url.split("?")[0].split("/").pop()]; if (a instanceof Response) return a.clone(); if (!a) return new Response("no", { status: 404 }); return new Response(a); }
     throw new Error("unexpected address " + url);
   };
   return w;

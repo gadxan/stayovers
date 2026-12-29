@@ -30,3 +30,6 @@ exception when others then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table public.booking_requests; -- missing in backups from before 26 Dec 2026
 exception when others then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.airbnb_stays; -- missing in backups from before 29 Dec 2026
+exception when others then null; end $$;

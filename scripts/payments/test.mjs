@@ -198,6 +198,89 @@ try {
   await ask(170); await q("update booking_requests set status = 'accepted' where check_in = $1", [D(170)]); await post({ action: "tell" }); ok(told().length === 0, "a request that staff already answered is not told");
   for (const f of ["alerts_to_send()", "booking_events()", `alert_sent('${a.id}', 'booked')`]) for (const r of ["anon", "authenticated"]) ok(await tries(r, "select * from public." + f, people[0]) === "no", `${r} cannot call ${f}`);
   ok(await tries("authenticated", "select * from public.booking_alerts", people[0]) === "no" && await tries("anon", "select * from public.booking_alerts") === "no", "nobody reads the alert list");
+
+  { // Airbnb's calendar
+  const SECOND = "https://www.airbnb.com/calendar/ical/222.ics?s=secret2", FIRST = "https://www.airbnb.com/calendar/ical/111.ics?t=secret1";
+  const cal = (...e) => "BEGIN:VCALENDAR\r\nPRODID;X-RICAL-TZSOURCE=TZINFO:-//Airbnb Inc//Hosting Calendar 1.0//EN\r\nVERSION:2.0\r\n" + e.map(([uid, a, b, x = "SUMMARY:Reserved"]) =>
+    `BEGIN:VEVENT\r\nDTEND;VALUE=DATE:${D(b).replace(/-/g, "")}\r\nDTSTART;VALUE=DATE:${D(a).replace(/-/g, "")}\r\nUID:${uid}@airbnb.com\r\n${x}\r\nEND:VEVENT\r\n`).join("") + "END:VCALENDAR\r\n";
+  const blocked = "SUMMARY:Airbnb (Not available)";
+  const app = (name, args = {}, uid = people[0]) => callRpc(pool, "authenticated", name, args, uid);
+  const sync = async () => { await q("update airbnb_links set checked_at = null"); return post({ action: "airbnb" }); };
+  const again = async () => { await q("update airbnb_stays set missing_since = missing_since - interval '11 minutes'"); await sync(); };
+  const ab = () => q("select uid, unit, kind, check_in, check_out, code, booking_id, kept, gone_at is not null gone, missing_since is not null missing from airbnb_stays order by check_in, uid");
+  const taken = async (u, i) => (await callRpc(pool, "anon", "public_booking_info", {})).taken.some((t) => t.unit === u && t.from <= D(i) && D(i) < t.to);
+  const bk = (id, unit, a, b, x = {}) => q("insert into bookings (id, data) values ($1, $2) on conflict (id) do update set data = excluded.data", [id, JSON.stringify({ unit, checkIn: D(a), checkOut: D(b), source: "airbnb", guest: "Secret Guest", amount: 5, ...x })]);
+  const set = (unit, url, uid) => app("set_airbnb_link", { p_unit: unit, p_url: url }, uid);
+  ok((await sync()).ok && w.asked.length === 0, "no link, nothing is asked");
+  for (const x of ["https://evil.test/calendar/ical/1.ics?s=1", "http://www.airbnb.com/calendar/ical/1.ics?s=1", "https://www.airbnb.com.evil.test/calendar/ical/1.ics?s=1", "https://evilairbnb.com/calendar/ical/1.ics?s=1", "https://www.airbnb.com@evil.test/calendar/ical/1.ics?s=1", "https://www.airbnb.com/rooms/111", "https://www.airbnb.com/calendar/ical/1.ics"]) ok(await set("top", x) === "address", "refuses the link " + x);
+  ok(await set("top", staff ? FIRST : "", staff).catch((e) => e.code) === "42501" && await app("airbnb_settings", {}, staff).catch((e) => e.code) === "42501", "staff cannot set or see the links");
+  ok(await set("top", " " + FIRST + " ") === "ok" && await set("bottom", FIRST.replace("t=", "s=x")) === "same" && await set("bottom", SECOND) === "ok", "the owner sets them, not the same for both homes");
+  ok(!JSON.stringify(await app("airbnb_settings")).includes("secret") && !(await q("select old_data::text || new_data::text t from audit_log")).some((x) => /secret[12]/.test(x.t)), "the links are never shown again, nor written in the change log");
+  ok((await q("select actor from audit_log where table_name = 'airbnb_links'")).every((x) => x.actor === people[0]), "the log says who set them");
+  await bk("typed", "top", 200, 203); await bk("insta", "top", 220, 222, { source: "instagram" });
+  w.airbnb["111.ics"] = cal(["a1", 200, 203, "DESCRIPTION:Reservation URL: https://www.airbnb.com/hosting/reservations/deta\r\n ils/HMABC12345\\nPhone Number (Last 4 Digits): 1234\r\nSUMMARY:Reserved"], ["a2", 210, 212], ["b1", 220, 222, blocked], ["b2", 230, 231, blocked], ["old", -9, -5]);
+  w.airbnb["222.ics"] = cal();
+  await sync(); let l = await ab();
+  ok(l.map((x) => x.uid.split("@")[0]).join() === "a1,a2,b1,b2", "current stays and closed nights are read, old ones are not", JSON.stringify(l));
+  ok(l[0].booking_id === "typed" && l[0].code === "HMABC12345" && l[0].kind === "stay" && !l[1].booking_id && l[2].kind === "block", "a stay that was typed in already is matched", JSON.stringify(l));
+  ok(!JSON.stringify(l).includes("1234@") && !(await q("select row_to_json(a)::text t from airbnb_stays a")).some((x) => /:"?1234"?[,}]/.test(x.t)), "the guest's phone digits are not kept");
+  ok(await taken("top", 210) && await taken("top", 211) && !await taken("top", 212) && await taken("top", 230) && !await taken("bottom", 210), "their nights close on the guest site, the check-out day stays free");
+  ok((await ask(210, { p_unit: "top" })).error === "taken", "a guest cannot ask for them");
+  w.asked.length = 0; await post({ action: "airbnb" }); ok(w.asked.length === 0, "asked at most once a minute");
+  // our calendar
+  const links = await app("airbnb_settings"), feed = async (u, m = "GET") => h(new Request("https://x/functions/v1/stay-pay/calendar/" + links.find((x) => x.unit === u).token + ".ics", { method: m }));
+  const f1 = await feed("top"), ics = await f1.text();
+  ok(f1.headers.get("content-type").startsWith("text/calendar") && ics.startsWith("BEGIN:VCALENDAR\r\n") && ics.endsWith("END:VCALENDAR\r\n") && (await feed("top", "HEAD")).status === 200, "our calendar has the right form");
+  const { readCalendar } = await import("../../supabase/functions/stay-pay/airbnb.ts"), mine = readCalendar(ics);
+  ok(mine.some((x) => x.check_in === D(220) && x.check_out === D(222)), "it holds the stay from Instagram");
+  ok(!mine.some((x) => [D(200), D(210), D(230)].includes(x.check_in)), "but no stay or closed night that came from Airbnb");
+  ok(!/Secret|Asha|insta|web-|TSh|350000/.test(ics), "and no names, sources or amounts");
+  ok((await h(new Request("https://x/functions/v1/stay-pay/calendar/" + "0".repeat(64) + ".ics"))).status === 404, "a guessed address gives nothing");
+  ok((await app("airbnb_settings")).find((x) => x.unit === "top").readAt, "we see that it was read");
+  // staff add the details
+  await bk("new1", "top", 210, 212); ok((await ab())[1].booking_id === "new1", "adding the guest's details matches at once");
+  await bk("new1", "bottom", 210, 212); ok(!(await ab())[1].booking_id, "moved to the other home: no longer matched");
+  await bk("new1", "top", 210, 212); await q("update bookings set deleted_at = now() where id = 'new1'"); ok(!(await ab())[1].booking_id && await taken("top", 210), "deleted here, but Airbnb still has it: it shows again and the dates stay closed");
+  await q("update bookings set deleted_at = null where id = 'new1'"); ok((await ab())[1].booking_id === "new1", "restored: matched again");
+  // broken answers change nothing
+  const before = JSON.stringify(await ab()), good = w.airbnb["111.ics"];
+  for (const [x, why] of [[null, "http 404"], ["<html>", "format"], [good.slice(0, -20), "format"], [good.replace(/DTSTART;VALUE=DATE:\d+/, "DTSTART:soon"), "format"], ["", "format"], [new Response(null, { status: 302, headers: { location: "https://evil.test/x.ics" } }), "address"]]) {
+    w.airbnb["111.ics"] = x || (x === null ? undefined : new Response("")); await sync(); await again();
+    ok(JSON.stringify(await ab()) === before && (await app("airbnb_settings")).find((y) => y.unit === "top").error === why, "a broken answer frees no dates: " + why, JSON.stringify(await app("airbnb_settings")));
+  }
+  w.airbnb["111.ics"] = new Response(null, { status: 301, headers: { location: "https://www.airbnb.co.uk/calendar/ical/333.ics?s=1" } }); w.airbnb["333.ics"] = good; await sync();
+  ok(JSON.stringify(await ab()) === before && !(await app("airbnb_settings"))[1].error, "Airbnb may send us on to another Airbnb address");
+  // changed and cancelled
+  w.airbnb["111.ics"] = cal(["a1", 200, 204], ["b2", 230, 231, blocked]); await sync(); l = await ab();
+  ok(l[0].check_out === D(204) && l[0].booking_id === "typed" && await taken("top", 203), "new dates are taken over, the booking itself stays as typed");
+  ok((await q("select data->>'checkOut' o from bookings where id = 'typed'"))[0].o === D(203), "the booking is not changed");
+  await app("airbnb_keep", { p_id: (await q("select id from airbnb_stays where uid like 'a1@%'"))[0].id }, staff); ok((await ab())[0].kept === D(200) + "/" + D(204), "the team can keep its own dates");
+  ok(l.some((x) => x.uid.startsWith("a2") && x.missing && !x.gone) && await taken("top", 210), "missing once: still taken");
+  await again(); l = await ab(); ok(l.find((x) => x.uid.startsWith("a2")).gone && l.find((x) => x.uid.startsWith("a2")).booking_id === "new1" && !l.some((x) => x.uid.startsWith("b1")), "missing twice: gone, and the app can ask about the booking");
+  ok(await taken("top", 210) && (await q("select deleted_at from bookings where id = 'new1'"))[0].deleted_at === null, "the booking with details stays until someone decides");
+  w.airbnb["111.ics"] = cal(["a1", 200, 204]); await sync(); await again(); ok(!await taken("top", 230), "nights opened on Airbnb open here");
+  w.airbnb["111.ics"] = cal(["a9", 201, 204]); await sync(); l = await ab(); ok(l.find((x) => x.uid.startsWith("a9")).booking_id === "typed" && !l.find((x) => x.uid.startsWith("a1")).booking_id, "a stay that Airbnb gives a new number stays matched", JSON.stringify(l));
+  await again(); ok(!(await ab()).some((x) => x.booking_id === "typed" && x.gone), "and is not reported as cancelled");
+  // a stay in progress
+  w.airbnb["222.ics"] = cal(["now", 0, 3]); await sync(); await q("update airbnb_stays set check_in = check_in - 1 where uid like 'now@%'"); w.airbnb["222.ics"] = cal(); await sync(); await again(); ok(await taken("bottom", 1), "a stay that has begun stays taken to its end");
+  // selling at the same moment
+  w.airbnb["111.ics"] = cal(["n1", 300, 302]); await q("update airbnb_links set checked_at = null");
+  ok((await post(stay(301, 303))).error === "taken", "Airbnb is asked right before a guest pays");
+  const late = await post(stay(310, 312)); ok(late.ok, "free dates can be paid"); w.airbnb["111.ics"] = cal(["n1", 300, 302], ["n2", 311, 313]); await q("update airbnb_links set checked_at = null");
+  session(late.url).status = "completed"; ok((await post({ action: "status", id: late.id })).state === "clash", "sold on Airbnb while the guest was paying: no double booking, the team is told");
+  delete w.airbnb["111.ics"]; await q("update airbnb_links set checked_at = null"); ok((await post(stay(320, 321))).ok, "when Airbnb does not answer, guests can still book");
+  // rights
+  for (const f of ["airbnb_to_check(null, '0')", "airbnb_store('top', '', '[]', null)", "airbnb_feed('x')", "airbnb_match()"]) for (const r of ["anon", "authenticated"]) ok(await tries(r, "select * from public." + f, people[0]) === "no", `${r} cannot call ${f}`);
+  for (const f of ["airbnb_settings()", "set_airbnb_link('top', '')", "airbnb_keep(gen_random_uuid())"]) ok(await tries("anon", "select * from public." + f) === "no", "visitors cannot call " + f);
+  ok(await tries("authenticated", "select * from public.airbnb_links", people[0]) === "no" && await tries("anon", "select * from public.airbnb_stays") === "no" && await tries("authenticated", "select * from public.airbnb_stays", staff) > 0 && await tries("authenticated", "delete from public.airbnb_stays", people[0]) === "no", "the links are hidden; the team reads the stays and cannot change them");
+  // removing the link
+  const nb = (await q("select count(*)::int c from bookings"))[0].c;
+  ok(await set("top", "") === "ok" && !(await ab()).some((x) => x.unit === "top") && (await q("select count(*)::int c from bookings"))[0].c === nb, "removing a link takes its dates away and leaves the bookings");
+  const AIR = "20261229190000_airbnb_calendar", all = async () => JSON.stringify(await q("select id, data, deleted_at from bookings order by id")), was = await all();
+  await q(readFileSync(join(root, `supabase/rollbacks/${AIR}.down.sql`), "utf8")); ok(await all() === was && await taken("top", 220), "undo leaves every booking");
+  await q(readFileSync(join(root, `supabase/migrations/${AIR}.sql`), "utf8")); await q(readFileSync(join(root, `supabase/rollbacks/${AIR}.down.sql`), "utf8"));
+  }
+
   const ALERT = "20261229120000_booking_alerts", rows = async () => JSON.stringify((await q("select (select count(*) from bookings) b, (select count(*) from booking_requests) r, (select count(*) from booking_payments) p"))[0]), had = await rows();
   await q(readFileSync(join(root, `supabase/rollbacks/${ALERT}.down.sql`), "utf8")); await q(readFileSync(join(root, `supabase/migrations/${ALERT}.sql`), "utf8"));
   ok(await rows() === had && (await q("select count(*)::int c from booking_alerts where sent_at is null"))[0].c === 0, "undo and redo leave every booking, and tell nothing old");

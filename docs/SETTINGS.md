@@ -16,6 +16,8 @@ Use this to rebuild everything from nothing. **Secret values are never written h
 | After a restore into a new project | run `supabase/after-restore.sql` |
 | Edge Function | `team-admin` from `supabase/functions/team-admin`, **verify JWT = off** (it checks the owner itself) |
 | Edge Function | `stay-pay` from `supabase/functions/stay-pay`, **verify JWT = off** (it checks Snippe's signature, and asks Snippe itself before it books) |
+| Extensions | `pg_cron` and `pg_net` on (made by the migration `20261229190000_airbnb_calendar`) |
+| Scheduled jobs | `airbnb-calendar` asks `stay-pay` to read Airbnb's calendars every 15 minutes; `airbnb-calendar-log` clears its old log lines. **A restored backup does not bring jobs back:** run the last `do $$ … $$` block of that migration again, with the new project's address |
 | Edge Function secrets | `SNIPPE_API_KEY` and `SNIPPE_WEBHOOK_SECRET` (live). Only while testing: `SNIPPE_TEST_API_KEY` and `SNIPPE_TEST_WEBHOOK_SECRET`. Optional: `SITE_URL` when the web address changes; `SNIPPE_QR` = `on` once Snippe has switched on QR for the account. Values are in Snippe's dashboard (Developer → Integrations → Settings, and API Keys) |
 | Auth → Email | Email sign-in on; **"Allow new users to sign up" = off** |
 | Auth → URL Configuration | Site URL and Redirect URLs = the Vercel address (and any custom domain) |
