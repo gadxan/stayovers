@@ -3,6 +3,8 @@
 //   POST {action:"start", ...}   a guest wants to pay: hold the dates, open a Snippe payment page, return its address
 //   POST {action:"status", id}   the guest came back from Snippe: is it paid?
 //   POST {action:"push-key"}     the public key that a phone needs to ask for alerts
+//   POST {action:"alert-key"}    the public key that our WhatsApp messages are signed with
+//   POST {action:"tell"}         a guest sent a booking request: tell the owner (nothing in the call is used)
 //   POST /webhook                Snippe tells us that something was paid
 //   GET  ?new                    the latest paid stays for the phone widget: unit and dates only
 //
@@ -14,7 +16,7 @@
 //    signature is refused and nothing in it is used: it only makes us ask Snippe about the payments that are
 //    still open (each at most every 10 seconds), as the phone widget does too.
 //  - The Snippe keys are Supabase secrets. They are never written to a log or sent to a browser.
-import { newVapid, send, type Sub, type Vapid } from "./push.ts";
+import { newVapid, send, signed, type Sub, type Vapid } from "./push.ts";
 
 export type Deps = { env: (k: string) => string | undefined; fetch: typeof fetch; later: (p: Promise<unknown>) => void };
 type Row = Record<string, any>;
@@ -69,6 +71,27 @@ export function makeHandler({ env, fetch, later }: Deps) {
     }));
   }
 
+  const ownKey = async (name: string) => (await rpc("server_key", { p_name: name, p_value: null }) || await rpc("server_key", { p_name: name, p_value: await newVapid() })) as Vapid;
+
+  // WhatsApp messages: hands each new event to the owner's own server, which writes and sends the message.
+  // One that fails stays in the list and is tried again later (the phone widget calls this function regularly).
+  async function tell() {
+    const url = await rpc("server_key", { p_name: "alert_url", p_value: null });
+    if (typeof url !== "string" || !url.startsWith("https://")) return;
+    const events = await rpc("alerts_to_send") as Row[];
+    if (!events.length) return;
+    const key = await ownKey("alert");
+    for (const e of events) {
+      try {
+        const now = Math.floor(Date.now() / 1000), token = await signed({ ...e, aud: new URL(url).origin, iat: now, exp: now + 300 }, key);
+        const r = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+        await r.body?.cancel();
+        if (r.ok) await rpc("alert_sent", { p_id: e.id, p_kind: e.kind }); else console.warn("whatsapp alert not taken", r.status);
+      } catch (x) { console.warn("whatsapp alert failed", (x as Error).message); }
+    }
+  }
+  const tellLater = () => later(tell().catch((e) => console.warn("whatsapp alerts", e.message)));
+
   // Ask Snippe about one payment page. The booking is made here, and nowhere else.
   async function check(p: Row, hint: Row = {}) {
     if (!apiKey(p.live)) return;
@@ -80,6 +103,7 @@ export function makeHandler({ env, fetch, later }: Deps) {
     const c = await rpc("confirm_payment", { p_id: p.id, p_amount: Number(s.amount), p_fees: Number(hint.fees) || 0, p_channel: String(hint.channel || "").slice(0, 60) || null });
     if (c.state === "short") return void console.error("paid less than the price, reference", p.reference);
     if (!c.first) return;
+    tellLater();
     const stay = `${UNIT[c.unit]}, ${day(c.checkIn)} to ${day(c.checkOut)}. Paid ${tsh(c.amount)}.`;
     later(alertTeam(c.state === "accepted" ? "New booking" : c.state === "clash" ? "Paid, but the dates are taken" : "Test payment (no booking made)", stay).catch((e) => console.warn("alerts", e.message)));
   }
@@ -172,6 +196,7 @@ export function makeHandler({ env, fetch, later }: Deps) {
       if (req.method === "GET") {
         if (!u.searchParams.has("new")) return json({ error: "not found" }, 404);
         later(sweep(null, "60 seconds").catch((e) => console.warn("sweep", e.message))); // picks up a payment whose message never came
+        tellLater(); // and a WhatsApp message that failed
         return json({ stays: await rpc("new_online_stays") });
       }
       if (req.method !== "POST") return json({ error: "use POST" }, 405);
@@ -185,9 +210,10 @@ export function makeHandler({ env, fetch, later }: Deps) {
         return json(await rpc("payment_state", { p_id: b.id }) || { state: "unknown" });
       }
       if (b?.action === "push-key") {
-        const v = await rpc("server_key", { p_name: "vapid", p_value: null }) || await rpc("server_key", { p_name: "vapid", p_value: await newVapid() });
-        return json({ key: v.publicKey });
+        return json({ key: (await ownKey("vapid")).publicKey });
       }
+      if (b?.action === "alert-key") return json({ key: (await ownKey("alert")).publicKey });
+      if (b?.action === "tell") { tellLater(); return json({ ok: true }); }
       return json({ error: "bad request" }, 400);
     } catch (e) {
       console.error("stay-pay", (e as Error).message);

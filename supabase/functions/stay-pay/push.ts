@@ -31,14 +31,18 @@ export async function encrypt(text: string, sub: Sub, own?: CryptoKeyPair, salt 
   return cat(salt, new Uint8Array([0, 0, 16, 0, mine.length]), mine, body);
 }
 
+// A small message signed with our own key (ES256), for a server that knows our public key.
+export async function signed(claims: Record<string, unknown>, k: Vapid) {
+  const text = b64u(te.encode(JSON.stringify({ typ: "JWT", alg: "ES256" }))) + "." + b64u(te.encode(JSON.stringify(claims)));
+  const key = await crypto.subtle.importKey("jwk", k.jwk, SIGN, false, ["sign"]);
+  return text + "." + b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, te.encode(text)));
+}
+
 export async function send(sub: Sub, text: string, vapid: Vapid, contact: string, fetcher: typeof fetch) {
-  const head = b64u(te.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
-  const claims = b64u(te.encode(JSON.stringify({ aud: new URL(sub.endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: contact })));
-  const key = await crypto.subtle.importKey("jwk", vapid.jwk, SIGN, false, ["sign"]);
-  const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, te.encode(head + "." + claims)));
+  const t = await signed({ aud: new URL(sub.endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: contact }, vapid);
   const r = await fetcher(sub.endpoint, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(10000), body: await encrypt(text, sub) as BodyInit,
-    headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "86400", Urgency: "high", Authorization: `vapid t=${head}.${claims}.${sig}, k=${vapid.publicKey}` },
+    headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "86400", Urgency: "high", Authorization: `vapid t=${t}, k=${vapid.publicKey}` },
   });
   await r.body?.cancel();
   return r.status;

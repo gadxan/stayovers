@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { openDb, callRpc, fakeWorld, hook, ENV, MIG, root } from "./testdb.mjs";
 import { makeHandler } from "../../supabase/functions/stay-pay/handler.ts";
+import { createPublicKey, verify } from "node:crypto";
 import { encrypt, unb64u, b64u, newVapid } from "../../supabase/functions/stay-pay/push.ts";
 
 let n = 0, bad = 0;
@@ -172,6 +173,36 @@ try {
 
   // the older request form still works, and the undo file runs and leaves the bookings alone
   const rq = await callRpc(pool, "anon", "request_booking", { p_unit: "top", p_check_in: D(120), p_check_out: D(121), p_guests: 1, p_name: "Bob Mfano", p_phone: "0711111111" }); ok(rq.ok && +rq.quoted === 350000, "ordinary requests still work");
+  // WhatsApp messages to the owner
+  const told = () => w.told.splice(0).map((t) => JSON.parse(Buffer.from(t.split(".")[1], "base64url")));
+  const kinds = (l) => l.map((x) => x.kind).join();
+  const ask = (i, x = {}) => callRpc(pool, "anon", "request_booking", { p_unit: "bottom", p_check_in: D(i), p_check_out: D(i + 2), p_guests: 1, p_name: "Secret Guest", p_phone: "07222" + String(i).padStart(5, "0"), ...x });
+  ok((await post({ action: "tell" })).ok && w.told.length === 0, "no address set: nothing is sent");
+  await q("insert into booking_alerts (id, kind, sent_at) select id, kind, now() from booking_events() on conflict do nothing");
+  await q("insert into server_keys values ('alert_url', '\"https://alerts.test/in\"')");
+  await post({ action: "tell" }); ok(w.told.length === 0, "nothing new, nothing sent");
+  await ask(130); await Promise.all([1, 2, 3, 4, 5].map(() => post({ action: "tell" })));
+  const [tok] = w.told, rk = unb64u((await post({ action: "alert-key" })).key), pk = createPublicKey({ format: "jwk", key: { kty: "EC", crv: "P-256", x: b64u(rk.slice(1, 33)), y: b64u(rk.slice(33)) } });
+  const [t1, t2, t3] = tok.split("."); ok(verify("sha256", Buffer.from(t1 + "." + t2), { key: pk, dsaEncoding: "ieee-p1363" }, Buffer.from(t3, "base64url")), "the message is signed with our key");
+  let ev = told(); ok(ev.length === 1 && ev[0].kind === "request" && ev[0].unit === "bottom" && ev[0].checkIn === D(130) && ev[0].checkOut === D(132) && ev[0].amount === 700000 && ev[0].aud === "https://alerts.test", "a request is told once, though asked 5 times", JSON.stringify(ev));
+  ok(Object.keys(ev[0]).sort().join() === "amount,aud,checkIn,checkOut,exp,iat,id,kind,unit", "no names or phone numbers are sent", Object.keys(ev[0]).join());
+  const p1 = await post(stay(140, 141)); await post({ action: "tell" }); ok(w.told.length === 0, "a guest who has not paid yet is not told");
+  session(p1.url).status = "completed"; await send(hook(paid(p1.id))); await send(hook(paid(p1.id))); ev = told(); ok(kinds(ev) === "booked" && ev[0].amount === 350000, "a paid booking is told once", JSON.stringify(ev));
+  const p2 = await post(stay(150, 151)); await q("insert into bookings (id, data) values ('ab2', $1)", [JSON.stringify({ unit: "top", checkIn: D(150), checkOut: D(151), guest: "Airbnb" })]);
+  session(p2.url).status = "completed"; await post({ action: "status", id: p2.id }); ok(kinds(told()) === "clash", "a payment for taken dates is told");
+  const p3 = await post(stay(155, 156, { test: true })); session(p3.url).status = "completed"; await send(hook(paid(p3.id), "whsec_test_fake")); ok(told().length === 0, "a test payment is not told");
+  w.tellStatus = 503; await ask(160); await post({ action: "tell" }); ok(told().length === 1, "the other server is down");
+  w.tellStatus = 200; await post({ action: "tell" }); ok(told().length === 0, "not tried again at once");
+  await q("update booking_alerts set tried_at = now() - interval '3 minutes'"); await h(new Request("https://x/stay-pay?new=1")); await settle(); ok(kinds(told()) === "request", "the widget's visit tries it again");
+  await q("update booking_alerts set tried_at = now() - interval '3 minutes'"); await post({ action: "tell" }); ok(told().length === 0, "and then it is done");
+  await ask(170); await q("update booking_requests set status = 'accepted' where check_in = $1", [D(170)]); await post({ action: "tell" }); ok(told().length === 0, "a request that staff already answered is not told");
+  for (const f of ["alerts_to_send()", "booking_events()", `alert_sent('${a.id}', 'booked')`]) for (const r of ["anon", "authenticated"]) ok(await tries(r, "select * from public." + f, people[0]) === "no", `${r} cannot call ${f}`);
+  ok(await tries("authenticated", "select * from public.booking_alerts", people[0]) === "no" && await tries("anon", "select * from public.booking_alerts") === "no", "nobody reads the alert list");
+  const ALERT = "20261229120000_booking_alerts", rows = async () => JSON.stringify((await q("select (select count(*) from bookings) b, (select count(*) from booking_requests) r, (select count(*) from booking_payments) p"))[0]), had = await rows();
+  await q(readFileSync(join(root, `supabase/rollbacks/${ALERT}.down.sql`), "utf8")); await q(readFileSync(join(root, `supabase/migrations/${ALERT}.sql`), "utf8"));
+  ok(await rows() === had && (await q("select count(*)::int c from booking_alerts where sent_at is null"))[0].c === 0, "undo and redo leave every booking, and tell nothing old");
+  await q(readFileSync(join(root, `supabase/rollbacks/${ALERT}.down.sql`), "utf8"));
+
   const count = (await q("select count(*)::int c from bookings"))[0].c;
   await q(readFileSync(join(root, `supabase/rollbacks/${MIG}.down.sql`), "utf8"));
   ok((await q("select count(*)::int c from bookings"))[0].c === count && (await callRpc(pool, "anon", "public_booking_info", {})).taken.length > 0, "undo keeps the bookings, and the site still answers");

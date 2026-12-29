@@ -612,7 +612,7 @@ $("#form").addEventListener("submit", async e => {
       showErr(r.error); b.disabled = false; b.textContent = sendLabel(); return;
     }
     const r = await rpc("request_booking", q);
-    if (r.ok) finish(q, r); else { if (r.error === "taken"){ from = to = null; await load(); } showErr(r.error); }
+    if (r.ok){ finish(q, r); pay({action:"tell"}).catch(() => {}); } else { if (r.error === "taken"){ from = to = null; await load(); } showErr(r.error); }
   } catch (x){ showErr(); }
   b.disabled = false; b.textContent = sendLabel();
 });
