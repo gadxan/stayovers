@@ -213,6 +213,12 @@ try {
   const set = (unit, url, uid) => app("set_airbnb_link", { p_unit: unit, p_url: url }, uid);
   ok((await sync()).ok && w.asked.length === 0, "no link, nothing is asked");
   for (const x of ["https://evil.test/calendar/ical/1.ics?s=1", "http://www.airbnb.com/calendar/ical/1.ics?s=1", "https://www.airbnb.com.evil.test/calendar/ical/1.ics?s=1", "https://evilairbnb.com/calendar/ical/1.ics?s=1", "https://www.airbnb.com@evil.test/calendar/ical/1.ics?s=1", "https://www.airbnb.com/rooms/111", "https://www.airbnb.com/calendar/ical/1.ics"]) ok(await set("top", x) === "address", "refuses the link " + x);
+  const NEWER = "https://www.airbnb.com/calendar/ical/t/0123456789abcdef0123456789secret2.ics"; // the form without anything after .ics
+  for (const x of [NEWER.replace("www.airbnb.com", "evil.test"), NEWER.replace("https", "http"), NEWER.replace("/t/", "/x/"), NEWER.replace("0123456789abcdef0123456789secret2", "12"), NEWER + "/x", NEWER + "#x", NEWER.replace("/t/", "/t/../")]) ok(await set("top", x) === "address", "refuses a look-alike of the newer form", x);
+  w.airbnb[NEWER.split("/").pop()] = cal(["n1", 240, 242], ["n2", 900, 901, blocked]);
+  ok(await set("bottom", NEWER) === "ok" && await set("top", NEWER) === "same", "takes the newer form, for one home only");
+  await sync(); ok(await taken("bottom", 240) && !await taken("bottom", 242) && !(await app("airbnb_settings")).find((x) => x.unit === "bottom").error, "and reads its dates");
+  ok(await set("bottom", "") === "ok" && !await taken("bottom", 240), "removed: its dates open again"); w.asked.length = 0;
   ok(await set("top", staff ? FIRST : "", staff).catch((e) => e.code) === "42501" && await app("airbnb_settings", {}, staff).catch((e) => e.code) === "42501", "staff cannot set or see the links");
   ok(await set("top", " " + FIRST + " ") === "ok" && await set("bottom", FIRST.replace("t=", "s=x")) === "same" && await set("bottom", SECOND) === "ok", "the owner sets them, not the same for both homes");
   ok(!JSON.stringify(await app("airbnb_settings")).includes("secret") && !(await q("select old_data::text || new_data::text t from audit_log")).some((x) => /secret[12]/.test(x.t)), "the links are never shown again, nor written in the change log");
