@@ -10,17 +10,18 @@
 <meta property="og:image" content="https://stayovers-two.vercel.app/book/media/share.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#ffffff">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4f91'/%3E%3Cpath d='M7 14 20 7l5 4v5H7zM11 18h12v7H11z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#fcf9f4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2374452a'/%3E%3Cpath d='M7 14 20 7l5 4v5H7zM11 18h12v7H11z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Italiana&display=swap">
 <script src="/config.js"></script>
 <style>
-/* Photo-led listing pages. Each home takes the colour of its own sofa: olive upstairs, rust downstairs. */
-:root{--paper:#fff;--wash:#f1f5f8;--ink:#10222d;--soft:#4c616d;--line:#d9e2e8;--edge:#8ba0ad;--cobalt:#1d4f91;--rust:#a3412a;--olive:#5b5e33;--bad:#a92c1c;--unit:var(--cobalt);--r:14px}
-[data-u="bottom"]{--unit:var(--rust)}
-[data-u="top"]{--unit:var(--olive)}
+/* Photo-led listing pages. Colours come from the outside photo of the house: timber window frames (main buttons),
+   stone walls (backgrounds), balcony plants (links, and the Top home). The Bottom home takes the brick of the front pillar. */
+:root{--paper:#fcf9f4;--wash:#f3ece1;--ink:#2b231d;--soft:#665a4f;--line:#e5dbcd;--edge:#948576;--timber:#74452a;--brick:#a3412a;--leaf:#4f6138;--bad:#a92c1c;--unit:var(--timber);--r:14px}
+[data-u="bottom"]{--unit:var(--brick)}
+[data-u="top"]{--unit:var(--leaf)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-padding-top:92px;-webkit-text-size-adjust:100%}
@@ -34,10 +35,10 @@ h1{font-size:clamp(32px,4.4vw,54px)}
 h2{font-size:clamp(24px,2.4vw,30px)}
 h3{font-size:19px;letter-spacing:-.01em}
 h1:focus,.done:focus{outline:0}
-a{color:var(--cobalt)}
+a{color:var(--leaf)}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:3px solid var(--cobalt);outline-offset:3px}
+:focus-visible{outline:3px solid var(--leaf);outline-offset:3px}
 svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .wrap{max-width:1200px;margin:0 auto;padding-inline:max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right))}
 .soft{color:var(--soft)}
@@ -62,12 +63,12 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 /* home: search, then the two homes */
 .intro{padding-top:clamp(28px,4.5vw,60px)}
 .intro p{font-size:19px;max-width:38em;margin:12px 0 26px;color:var(--soft)}
-.search{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;max-width:820px;width:100%;padding:0 9px 0 0;border:1px solid var(--line);border-radius:40px;background:var(--paper);box-shadow:0 4px 18px #10222d1f;text-align:left}
+.search{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;max-width:820px;width:100%;padding:0 9px 0 0;border:1px solid var(--line);border-radius:40px;background:#fff;box-shadow:0 4px 18px #2b231d1f;text-align:left}
 .search > span{padding:13px 26px;border-right:1px solid var(--line);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .search > span:nth-child(3){border:0}
 .search b{display:block;font-size:14px;font-weight:600}
-.search:hover{box-shadow:0 6px 24px #10222d33}
-.search > .go{padding:0;border:0;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--cobalt);color:#fff}
+.search:hover{box-shadow:0 6px 24px #2b231d33}
+.search > .go{padding:0;border:0;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--timber);color:#fff}
 .clear{margin-left:14px}
 .homes{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,36px);padding-block:clamp(26px,3.4vw,44px) clamp(48px,6vw,84px)}
 .home{position:relative;min-width:0}
@@ -113,7 +114,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .gal li:nth-child(1),.gal li:nth-child(2){grid-row:1/3}
 .gal li:nth-child(n+5){display:none}
 .gal li > button.ph{display:block;width:100%;height:100%;border:0;padding:0;background:none}
-.gal li > button.ph:focus-visible{outline-offset:-5px;outline-color:#fff;box-shadow:inset 0 0 0 3px var(--cobalt)}
+.gal li > button.ph:focus-visible{outline-offset:-5px;outline-color:#fff;box-shadow:inset 0 0 0 3px var(--leaf)}
 .gal img,.gal video{width:100%;height:100%;object-fit:cover}
 .gal button.ph:hover img{filter:brightness(.88)}
 .chip{position:absolute;border:0;border-radius:9px;background:#fff;color:var(--ink);font-weight:600;font-size:15px;min-height:44px;padding:8px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 1px 8px #0003}
@@ -148,7 +149,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .days button{position:relative;border:0;background:none;height:46px;padding:0;font-variant-numeric:tabular-nums;font-weight:500;isolation:isolate}
 .days button::after{content:"";position:absolute;z-index:-1;inset:0;margin:auto;width:min(46px,100%);aspect-ratio:1;border-radius:50%}
 .days button:hover:not([aria-disabled="true"])::after{box-shadow:inset 0 0 0 1.5px var(--ink)}
-.days button[aria-disabled="true"]{color:#83939d;text-decoration:line-through;cursor:not-allowed;font-weight:400}
+.days button[aria-disabled="true"]{color:#7a6c5e;text-decoration:line-through;cursor:not-allowed;font-weight:400}
 .days .mid{background:color-mix(in srgb,var(--unit) 15%,white)}
 .days .a{background:linear-gradient(90deg,transparent 50%,color-mix(in srgb,var(--unit) 15%,white) 50%)}
 .days .z{background:linear-gradient(270deg,transparent 50%,color-mix(in srgb,var(--unit) 15%,white) 50%)}
@@ -156,7 +157,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .days button.end::after{background:var(--unit)}
 .calfoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 20px;margin-top:12px;min-height:46px}
 
-.card{position:sticky;top:98px;margin-top:32px;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 6px 24px #10222d21;padding:24px}
+.card{position:sticky;top:98px;margin-top:32px;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 6px 24px #2b231d21;padding:24px}
 .card > p:first-child{font-size:17px;margin-bottom:18px}
 .card > p:first-child b{font-size:25px;letter-spacing:-.01em}
 .box{border:1px solid var(--edge);border-radius:10px;margin-bottom:16px}
@@ -192,7 +193,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 footer{background:var(--wash);color:var(--soft);padding:26px 0 calc(26px + env(safe-area-inset-bottom));font-size:15px}
 
 dialog{border:0;padding:0;color:var(--ink)}
-dialog::backdrop{background:#081218a6}
+dialog::backdrop{background:#15100ba6}
 .sheet{width:min(860px,calc(100vw - 32px));max-height:calc(100dvh - 40px);border-radius:18px;background:var(--paper);overflow:auto;overscroll-behavior:contain}
 .sheet header{position:sticky;top:0;z-index:2;background:var(--paper);display:flex;align-items:center;gap:14px;padding:12px 16px 12px 26px;border-bottom:1px solid var(--line)}
 .sheet header h2{margin-right:auto;font-size:22px}
@@ -206,7 +207,7 @@ dialog::backdrop{background:#081218a6}
 .fields .wide{grid-column:1/-1}
 .fields label{display:block;font-weight:600;margin-bottom:6px}
 .fields label span{font-weight:400;color:var(--soft)}
-.fields input,.fields textarea{width:100%;min-height:52px;border:1px solid var(--edge);border-radius:10px;background:var(--paper);padding:12px 14px;font-size:17px}
+.fields input,.fields textarea{width:100%;min-height:52px;border:1px solid var(--edge);border-radius:10px;background:#fff;padding:12px 14px;font-size:17px}
 .fields textarea{min-height:100px;resize:vertical}
 .fields [aria-invalid="true"]{border:2px solid var(--bad)}
 .trip{border:1px solid var(--line);border-radius:var(--r);padding:16px}
@@ -225,7 +226,7 @@ dialog::backdrop{background:#081218a6}
 #wall li{break-inside:avoid;margin-bottom:10px}
 #wall li button{border:0;padding:0;background:var(--wash);display:block;width:100%;aspect-ratio:3/4}
 #wall li img{width:100%;height:100%;object-fit:cover}
-#lb{background:#081218;max-width:none;max-height:none;width:100vw;height:100dvh;color:#fff}
+#lb{background:#15100b;max-width:none;max-height:none;width:100vw;height:100dvh;color:#fff}
 .lb{height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:12px}
 .lb img{width:100%;height:100%;object-fit:contain;min-height:0}
 .lb > div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:0}
@@ -259,7 +260,7 @@ dialog::backdrop{background:#081218a6}
   .gal ul::-webkit-scrollbar{display:none}
   .gal li,.gal li:nth-child(n+5){display:block;flex:0 0 100%;aspect-ratio:1/1.05;scroll-snap-align:start;scroll-snap-stop:always}
   .allb{display:none}
-  .count{display:block;position:absolute;right:14px;bottom:14px;background:#081218c9;color:#fff;border-radius:7px;padding:4px 11px;font-size:15px;font-variant-numeric:tabular-nums;pointer-events:none}
+  .count{display:block;position:absolute;right:14px;bottom:14px;background:#15100bc9;color:#fff;border-radius:7px;padding:4px 11px;font-size:15px;font-variant-numeric:tabular-nums;pointer-events:none}
   .lhead{padding-block:20px 0}
   .lhead h1{width:100%}
   .lhead .txt:first-of-type{margin-right:auto}

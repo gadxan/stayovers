@@ -11,18 +11,21 @@
 <link rel="apple-touch-icon" href="/icons/app-180.png">
 <link rel="icon" type="image/png" href="/icons/app-192.png">
 <meta name="apple-mobile-web-app-title" content="Stayover">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d161c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcf9f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17130f" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Italiana&display=swap">
 <style>
 /* Layout: same family as the guest site (/book). A top bar with the main pages (a bottom bar on phones), the rest in a menu;
    Today opens first; forms open as a dialog (a bottom sheet on phones). */
+/* Colours come from the outside photo of the house (/book/media/house): timber window frames = --accent (main buttons),
+   stone walls = --bg, --sunk, --line, --muted (backgrounds and quiet text), balcony plants = --leaf (links, counts, the open page).
+   Top uses the leaf green; Bottom uses the brick of the front pillar. */
 :root{
-  --bg:#ffffff; --surface:#ffffff; --sunk:#f1f5f8; --ink:#10222d; --muted:#4c616d; --line:#d9e2e8; --edge:#8ba0ad;
-  --accent:#1d4f91; --on-accent:#ffffff;
-  --bottom:#a3412a; --top:#5b5e33; --on-unit:#ffffff;
+  --bg:#fcf9f4; --surface:#ffffff; --sunk:#f3ece1; --ink:#2b231d; --muted:#665a4f; --line:#e5dbcd; --edge:#948576;
+  --accent:#74452a; --on-accent:#ffffff; --leaf:#4f6138; --on-leaf:#ffffff;
+  --bottom:#a3412a; --top:#4f6138; --on-unit:#ffffff;
   --good:#17693f; --bad:#a92c1c; --warn:#7f5200;
   --good-bg:#e2f3e9; --bad-bg:#fbe8e4; --warn-bg:#fcf0d6;
   --font-display:"Familjen Grotesk", "Avenir Next", "Segoe UI", system-ui, sans-serif;
@@ -30,16 +33,16 @@
   --r:14px; --nav:0px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0d161c; --surface:#142029; --sunk:#1c2b35; --ink:#e8eff3; --muted:#9db0bb; --line:#273944; --edge:#5c7380;
-  --accent:#8db8f2; --on-accent:#0a1c33;
-  --bottom:#e39277; --top:#bfc283; --on-unit:#1a130c;
+  --bg:#17130f; --surface:#211b16; --sunk:#2e261f; --ink:#f3ece2; --muted:#bbac9c; --line:#3b3128; --edge:#7f6f60;
+  --accent:#e8c39e; --on-accent:#2e1606; --leaf:#b3c795; --on-leaf:#1a2110;
+  --bottom:#e5876a; --top:#b3c795; --on-unit:#1a130c;
   --good:#5fca8f; --bad:#f58a74; --warn:#e9b95c;
   --good-bg:#14331f; --bad-bg:#3c1c15; --warn-bg:#362a10;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0d161c; --surface:#142029; --sunk:#1c2b35; --ink:#e8eff3; --muted:#9db0bb; --line:#273944; --edge:#5c7380;
-  --accent:#8db8f2; --on-accent:#0a1c33;
-  --bottom:#e39277; --top:#bfc283; --on-unit:#1a130c;
+  --bg:#17130f; --surface:#211b16; --sunk:#2e261f; --ink:#f3ece2; --muted:#bbac9c; --line:#3b3128; --edge:#7f6f60;
+  --accent:#e8c39e; --on-accent:#2e1606; --leaf:#b3c795; --on-leaf:#1a2110;
+  --bottom:#e5876a; --top:#b3c795; --on-unit:#1a130c;
   --good:#5fca8f; --bad:#f58a74; --warn:#e9b95c;
   --good-bg:#14331f; --bad-bg:#3c1c15; --warn-bg:#362a10;
   color-scheme:dark}
@@ -55,7 +58,7 @@ h2{font-size:21px;font-weight:700}
 h3{font-size:17px;font-weight:600}
 .num,td.n{font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
 .muted{color:var(--muted)}
 .small{font-size:13.5px}
 .eyebrow{font-size:13.5px;color:var(--muted);font-weight:500}
@@ -68,14 +71,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tabs button{position:relative;border:0;background:none;padding:10px 14px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:7px}
 .tabs button:hover{background:var(--sunk);color:var(--ink)}
 .tabs button[aria-current="page"]{color:var(--ink)}
-.tabs button[aria-current="page"]::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:var(--ink)}
+.tabs button[aria-current="page"]::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:var(--leaf)}
 .tabs .ico,.tabs .only-phone{display:none}
-.badge{background:var(--accent);color:var(--on-accent);border-radius:999px;min-width:19px;height:19px;padding:0 5px;font-size:12px;line-height:19px;text-align:center;font-weight:600}
+.badge{background:var(--leaf);color:var(--on-leaf);border-radius:999px;min-width:19px;height:19px;padding:0 5px;font-size:12px;line-height:19px;text-align:center;font-weight:600}
 .top-act{display:flex;gap:8px;justify-content:flex-end;align-items:center}
 .menu-btn{display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 4px 4px 13px;height:42px;cursor:pointer}
-.menu-btn:hover{box-shadow:0 2px 8px rgba(16,34,45,.16)}
+.menu-btn:hover{box-shadow:0 2px 8px rgba(43,35,29,.16)}
 .who{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px}
-.pop{position:fixed;z-index:40;top:calc(66px + env(safe-area-inset-top,0px));right:max(16px,calc((100vw - 1180px)/2 + 16px));width:272px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 34px rgba(8,22,31,.2);padding:8px 0;max-height:calc(100vh - 96px);overflow:auto}
+.pop{position:fixed;z-index:40;top:calc(66px + env(safe-area-inset-top,0px));right:max(16px,calc((100vw - 1180px)/2 + 16px));width:272px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 34px rgba(43,35,29,.2);padding:8px 0;max-height:calc(100vh - 96px);overflow:auto}
 .pop button,.pop a{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 18px;border:0;background:none;text-align:left;cursor:pointer;color:inherit;text-decoration:none;font-weight:500}
 .pop button:hover,.pop a:hover{background:var(--sunk)}
 .pop button[aria-current="page"]{font-weight:700}
@@ -94,7 +97,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   .tabs .ico,.tabs .only-phone{display:block}
   .tabs .only-phone{display:flex}
   .tabs .ico{width:23px;height:23px;stroke-width:1.8}
-  .tabs button[aria-current="page"]{color:var(--accent);font-weight:600}
+  .tabs button[aria-current="page"]{color:var(--leaf);font-weight:600}
   .tabs button[aria-current="page"]::after{display:none}
   .tabs .badge{position:absolute;top:4px;left:calc(50% + 6px)}
   .page{padding-block:20px calc(var(--nav) + 36px)}
@@ -107,7 +110,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .seg{display:inline-flex;background:var(--sunk);border-radius:999px;padding:3px}
 .seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:500}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(16,34,45,.2)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(43,35,29,.2)}
 .stepper{display:inline-flex;align-items:center;gap:2px}
 .stepper button{border:1px solid var(--line);background:var(--surface);width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:18px;line-height:1}
 .stepper button:hover{border-color:var(--ink)}
@@ -141,7 +144,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .home{display:flex;flex-direction:column;gap:12px;min-width:0}
 .home .pic{position:relative}
 .home img{display:block;width:100%;height:auto;aspect-ratio:21/9;object-fit:cover;border-radius:var(--r);background:var(--sunk)}
-.home .pic span{position:absolute;left:12px;top:12px;background:#fff;color:#10222d;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:600}
+.home .pic span{position:absolute;left:12px;top:12px;background:#fff;color:#2b231d;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:600}
 .home .spread{flex-wrap:nowrap;align-items:flex-start}
 .home h3 + div{overflow-wrap:anywhere}
 .todo{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r)}
@@ -244,9 +247,9 @@ svg.chart .grid{stroke:var(--line);stroke-width:1}
 .pl-cell.last{border-bottom:0}
 .pl-day{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;height:102px;padding:7px;border:0;background:transparent;text-align:left;cursor:pointer;transition:background .15s;position:relative}
 .pl-day:hover{background:color-mix(in srgb, var(--sunk) 70%, transparent)}
-.pl-day.out{background:color-mix(in srgb, var(--sunk) 45%, transparent);color:color-mix(in srgb, var(--muted) 70%, transparent)}
+.pl-day.out{background:color-mix(in srgb, var(--sunk) 45%, transparent);color:color-mix(in srgb, var(--muted) 92%, transparent)}
 .pl-day[aria-selected="true"]{background:var(--sunk)}
-.pl-day:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;z-index:1}
+.pl-day:focus-visible{outline:2px solid var(--leaf);outline-offset:-2px;z-index:1}
 .pl-n{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;flex:none}
 .pl-day.today .pl-n{background:var(--accent);color:var(--on-accent)}
 .pl-day[aria-selected="true"]:not(.today) .pl-n{box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent)}
@@ -308,8 +311,8 @@ svg.chart .grid{stroke:var(--line);stroke-width:1}
 .thumb.busy{font-weight:500}
 
 /* sheet */
-.overlay{position:fixed;inset:0;background:rgba(5,16,24,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
-.sheet{--p:24px;background:var(--surface);width:min(640px,100%);max-height:100%;overflow-y:auto;border-radius:20px;padding:var(--p);display:flex;flex-direction:column;gap:18px;box-shadow:0 18px 60px rgba(5,16,24,.35)}
+.overlay{position:fixed;inset:0;background:rgba(28,20,13,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
+.sheet{--p:24px;background:var(--surface);width:min(640px,100%);max-height:100%;overflow-y:auto;border-radius:20px;padding:var(--p);display:flex;flex-direction:column;gap:18px;box-shadow:0 18px 60px rgba(28,20,13,.35)}
 .sheet-x{position:sticky;top:0;z-index:3;align-self:flex-end;flex:none;margin:-6px -6px -58px 0;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer}
 .sheet-x:hover{border-color:var(--ink)}
 .sheet form>div:first-child{padding-right:52px}
@@ -357,7 +360,7 @@ legend{font-weight:600;font-size:15px;padding:0 6px}
 .auth .mark{font-size:36px}
 @media (min-width:860px){.auth{grid-template-columns:1fr 1fr}.auth>img{height:100vh;position:sticky;top:0}}
 .auth-card .btn.primary{justify-content:center;width:100%}
-.linkbtn{border:0;background:none;padding:0;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.linkbtn{border:0;background:none;padding:0;color:var(--leaf);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .okbox{background:var(--good-bg);color:var(--good);border-radius:8px;padding:9px 12px;font-size:14px}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:slide .18s ease-out}@keyframes slide{from{transform:translateY(24px);opacity:.6}}}
 </style>
@@ -454,7 +457,7 @@ legend{font-weight:600;font-size:15px;padding:0 6px}
 const UNITS = {bottom:"Bottom unit", top:"Top unit"};
 const UNIT_SHORT = {bottom:"Bottom", top:"Top", shared:"Shared"};
 const SOURCES = {airbnb:"Airbnb", instagram:"Instagram", website:"Our website", agent:"Agent", referral:"Referral", direct:"Direct / walk-in", other:"Other"};
-const SRC_COLOR = {airbnb:"#e0565b", instagram:"#a64bc7", website:"#1d4f91", agent:"#2f7fd1", referral:"#17904f", direct:"#8a7a5c", other:"#7d8b8d"};
+const SRC_COLOR = {airbnb:"#e0565b", instagram:"#a64bc7", website:"#a0623c", agent:"#2f7fd1", referral:"#17904f", direct:"#8a7a5c", other:"#7d8b8d"};
 const EXP = {rent:"Rent", salaries:"Salaries", cleaning:"Cleaning items", water:"Water bill", electricity:"Electricity (LUKU)", repairs:"Repairs & maintenance",
   garbage:"Garbage collection", marketing:"Marketing", fees:"Commission & platform fees", internet:"Internet & TV", supplies:"Furniture & supplies",
   transport:"Transport", taxes:"Licences & taxes", other:"Other expenses"};
