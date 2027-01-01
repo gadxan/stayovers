@@ -16,10 +16,28 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Italiana&display=swap">
 <script src="/config.js"></script>
+<script>try { if (localStorage.getItem("night") === "1"){ document.documentElement.dataset.theme = "dark"; document.querySelector('meta[name="theme-color"]').content = "#17130f"; } } catch (e){ /* private mode: start in daylight */ }</script>
 <style>
 /* Photo-led listing pages. Colours come from the outside photo of the house: timber window frames (main buttons),
    stone walls (backgrounds), balcony plants (links, and the Top home). The Bottom home takes the brick of the front pillar. */
-:root{--paper:#fcf9f4;--wash:#f3ece1;--ink:#2b231d;--soft:#665a4f;--line:#e5dbcd;--edge:#948576;--timber:#74452a;--brick:#a3412a;--leaf:#4f6138;--bad:#a92c1c;--unit:var(--timber);--r:14px}
+:root{--paper:#fcf9f4;--wash:#f3ece1;--ink:#2b231d;--soft:#665a4f;--line:#e5dbcd;--edge:#948576;--timber:#74452a;--brick:#a3412a;--leaf:#4f6138;--bad:#a92c1c;--unit:var(--timber);--r:14px;
+  --pill:#fff;--on-unit:#fff;--off:#7a6c5e;--glass:#fffbf5c7;--rim:#ffffffb3;--shine:#fff;--drop:#2b231d2e}
+/* night: same three colours from the house photo, lit by lamps instead of the sun */
+:root[data-theme="dark"]{--paper:#17130f;--wash:#2e261f;--ink:#f3ece2;--soft:#c6b8a8;--line:#3b3128;--edge:#7f6f60;--timber:#e8c39e;--brick:#e5876a;--leaf:#b3c795;--bad:#f58a74;
+  --pill:#2a221b;--on-unit:#1a130c;--off:#9c8d7d;--glass:#211a14c7;--rim:#ffffff24;--shine:#ffffff8c;--drop:#00000073;color-scheme:dark}
+/* registered as colours so the whole page can fade between day and night together */
+@property --paper{syntax:"<color>";inherits:true;initial-value:#fcf9f4}
+@property --wash{syntax:"<color>";inherits:true;initial-value:#f3ece1}
+@property --ink{syntax:"<color>";inherits:true;initial-value:#2b231d}
+@property --soft{syntax:"<color>";inherits:true;initial-value:#665a4f}
+@property --line{syntax:"<color>";inherits:true;initial-value:#e5dbcd}
+@property --on-unit{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --pill{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --glass{syntax:"<color>";inherits:true;initial-value:#fffbf5c7}
+@property --timber{syntax:"<color>";inherits:true;initial-value:#74452a}
+@property --brick{syntax:"<color>";inherits:true;initial-value:#a3412a}
+@property --leaf{syntax:"<color>";inherits:true;initial-value:#4f6138}
+:root.shift{transition:--paper 2s,--wash 2s,--ink .22s .68s,--soft .22s .64s,--on-unit .22s .7s,--line 2s,--pill 2s,--glass 2s,--timber 2s,--brick 2s,--leaf 2s}
 [data-u="bottom"]{--unit:var(--brick)}
 [data-u="top"]{--unit:var(--leaf)}
 *{box-sizing:border-box}
@@ -42,7 +60,7 @@ button{cursor:pointer}
 svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .wrap{max-width:1200px;margin:0 auto;padding-inline:max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right))}
 .soft{color:var(--soft)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:12px 24px;border:1px solid var(--unit);border-radius:10px;background:var(--unit);color:#fff;font-weight:600;text-decoration:none;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:12px 24px;border:1px solid var(--unit);border-radius:10px;background:var(--unit);color:var(--on-unit);font-weight:600;text-decoration:none;text-align:center}
 .btn:hover{filter:brightness(1.12)}
 .btn.line{background:var(--paper);color:var(--ink);border-color:var(--ink)}
 .btn.line:hover{filter:none;background:var(--wash)}
@@ -58,17 +76,46 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .bar nav{display:flex;gap:4px}
 .bar nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-weight:500}
 .bar nav a:hover{background:var(--wash)}
-.bar nav a[aria-current]{background:var(--unit);color:#fff}
+.bar nav a[aria-current]{background:var(--unit);color:var(--on-unit)}
 
 /* home: search, then the two homes */
-.intro{padding-top:clamp(28px,4.5vw,60px)}
-.intro p{font-size:19px;max-width:38em;margin:12px 0 26px;color:var(--soft)}
-.search{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;max-width:820px;width:100%;padding:0 9px 0 0;border:1px solid var(--line);border-radius:40px;background:#fff;box-shadow:0 4px 18px #2b231d1f;text-align:left}
-.search > span{padding:13px 26px;border-right:1px solid var(--line);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.glass{position:relative;background:var(--glass);border:1px solid var(--rim);border-radius:28px;box-shadow:0 12px 36px var(--drop),inset 0 0 18px #ffffff1f;-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8)}
+/* the bright edge where light bends around the rim of the glass */
+.glass::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;background:linear-gradient(135deg,var(--shine),transparent 32%,transparent 66%,var(--shine));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+@media (prefers-reduced-transparency:reduce){.glass{background:var(--pill);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* a soft blur of the house photo behind the glass, by day and by night */
+.amb{position:absolute;inset:0;z-index:-1;overflow:hidden;background:var(--wash)}
+.amb i{position:absolute;inset:-70px;filter:blur(34px) saturate(1.25);background:linear-gradient(#ffe9cf8f,#f6d9b8a8),url(/book/media/house-glow-day.webp) 50% 45%/cover}
+.amb i + i{background:url(/book/media/house-glow-night.webp) 50% 45%/cover;opacity:0}
+[data-theme="dark"] .amb i + i{opacity:1}
+.shift .amb i + i{transition:opacity 2.2s ease-in-out}
+.amb::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--fade-t,transparent),transparent 190px,transparent calc(100% - 130px),var(--paper))}
+
+.hero{position:relative;isolation:isolate;padding-block:clamp(22px,3.4vw,46px) clamp(54px,7vw,92px)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,540px);align-items:center}
+.hcopy{z-index:2;padding:clamp(24px,3vw,42px);margin-right:-64px}
+.hcopy p{font-size:19px;max-width:34em;margin:14px 0 24px;color:color-mix(in srgb,var(--soft) 60%,var(--ink))}
+.hcopy .proof{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:16px;color:var(--ink);font-weight:500;text-decoration:none}
+.proof svg{fill:var(--timber);stroke:none}
+.proof span{text-decoration:underline;text-underline-offset:4px}
+.nightsw{position:absolute;z-index:3;top:16px;right:16px;display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 6px 5px 16px;border-radius:30px;font-weight:600;font-size:15px;color:var(--ink)}
+.nightsw .tr{position:relative;width:64px;height:36px;border-radius:20px;background:#5f87bf;box-shadow:inset 0 1px 4px #0005}
+.nightsw .tr::before{content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;background:radial-gradient(circle at 24% 34%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 42% 66%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 36% 20%,#fffc 0 .8px,transparent 1.4px),#131b33}
+.nightsw .kn{position:absolute;top:3px;left:3px;width:30px;height:30px;border-radius:50%;background:#ffd98a;box-shadow:0 1px 5px #0006,inset -3px -3px 6px #e79b3b99}
+.nightsw .kn::after{content:"";position:absolute;inset:0;border-radius:50%;opacity:0;background:radial-gradient(circle at 34% 40%,#b9b6ae 0 3px,transparent 3.6px),radial-gradient(circle at 62% 64%,#c4c1b9 0 4px,transparent 4.6px),#ebe8df}
+.nightsw[aria-checked="true"] .kn{translate:28px 0}
+.nightsw[aria-checked="true"] .tr::before,.nightsw[aria-checked="true"] .kn::after{opacity:1}
+.nightsw .kn,.nightsw .tr::before,.nightsw .kn::after{transition:translate .5s cubic-bezier(.3,1.35,.5,1),opacity .5s}
+.barnight{width:44px;height:44px;border:0;border-radius:50%;background:none;display:none;place-items:center}
+.barnight:hover{background:var(--wash)}
+.barnight[aria-checked="true"] svg{fill:currentColor}
+.has-foot .barnight{display:grid}
+.search{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;max-width:820px;width:100%;padding:0 9px 0 0;border:1px solid var(--line);border-radius:40px;background:var(--pill);box-shadow:0 4px 18px #2b231d1f;text-align:left}
+.search > span{padding:13px 20px;border-right:1px solid var(--line);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .search > span:nth-child(3){border:0}
 .search b{display:block;font-size:14px;font-weight:600}
 .search:hover{box-shadow:0 6px 24px #2b231d33}
-.search > .go{padding:0;border:0;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--timber);color:#fff}
+.search > .go{padding:0;border:0;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--timber);color:var(--on-unit)}
 .clear{margin-left:14px}
 .homes{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,36px);padding-block:clamp(26px,3.4vw,44px) clamp(48px,6vw,84px)}
 .home{position:relative;min-width:0}
@@ -77,13 +124,13 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .roll ul::-webkit-scrollbar{display:none}
 .roll li{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;aspect-ratio:1/1.02}
 .roll img{width:100%;height:100%;object-fit:cover}
-.arrow{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;border:0;border-radius:50%;background:#fffffff0;display:grid;place-items:center;box-shadow:0 1px 6px #0003;color:var(--ink)}
+.arrow{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;border:0;border-radius:50%;background:var(--pill);display:grid;place-items:center;box-shadow:0 1px 6px #0003;color:var(--ink)}
 .arrow.p{left:12px}.arrow.n{right:12px}
 .arrow:disabled{visibility:hidden}
 .dots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:6px;pointer-events:none}
 .dots i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.6;box-shadow:0 0 3px #0006}
 .dots i.on{opacity:1;scale:1.25}
-.badge{position:absolute;top:14px;left:14px;background:#fff;color:var(--ink);font-weight:600;font-size:15px;border-radius:20px;padding:6px 14px;pointer-events:none}
+.badge{position:absolute;top:14px;left:14px;background:var(--pill);color:var(--ink);font-weight:600;font-size:15px;border-radius:20px;padding:6px 14px;pointer-events:none}
 .home.no img{filter:grayscale(.85) brightness(.9)}
 .home a.t{display:block;padding-top:14px;color:inherit;text-decoration:none}
 .home a.t h2::before{content:"";display:inline-block;width:.6em;height:.6em;border-radius:50%;background:var(--unit);margin-right:.4em}
@@ -91,12 +138,15 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .home .cost{display:block;margin-top:6px}
 .cost b{font-size:19px}
 
-.where{background:var(--wash);padding-block:clamp(44px,6vw,84px)}
-.where .wrap{display:grid;grid-template-columns:minmax(0,480px) 1fr;gap:clamp(28px,6vw,90px);align-items:center}
-.where p{margin-top:14px;font-size:18px;max-width:34em}
-.house{position:relative;aspect-ratio:4/5}
-.house img{width:100%;height:100%;object-fit:cover;object-position:50% 70%;border-radius:var(--r)}
-.floor{position:absolute;display:flex;align-items:center;text-decoration:none;color:#fff;font-weight:600}
+.house{position:relative;aspect-ratio:4/5;border-radius:28px;overflow:hidden;box-shadow:0 20px 60px var(--drop);background:var(--wash)}
+.house img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
+/* night layers over the day photo: the dark house, then lamps by the door, on the balcony, and everywhere */
+.house .lay{opacity:0;pointer-events:none}
+.house .l-door{-webkit-mask:linear-gradient(transparent 46%,#000 54%);mask:linear-gradient(transparent 46%,#000 54%)}
+.house .l-balc{-webkit-mask:linear-gradient(#000 40%,transparent 48%);mask:linear-gradient(#000 40%,transparent 48%)}
+[data-theme="dark"] .house .l-dusk,[data-theme="dark"] .house .l-all{opacity:1}
+.house .sun{position:absolute;inset:0;opacity:0;pointer-events:none;mix-blend-mode:multiply;background:linear-gradient(#7d6aa8,#f0925c 46%,#c9734c)}
+.floor{position:absolute;z-index:2;display:flex;align-items:center;text-decoration:none;color:var(--on-unit);font-weight:600}
 .floor b{background:var(--unit);padding:9px 15px;border-radius:9px;font-weight:600;line-height:1.25;box-shadow:0 2px 14px #0005}
 .floor small{display:block;font-size:14px;font-weight:400}
 .floor::before{content:"";order:2;width:clamp(20px,4vw,48px);height:2px;background:#fff}
@@ -117,7 +167,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .gal li > button.ph:focus-visible{outline-offset:-5px;outline-color:#fff;box-shadow:inset 0 0 0 3px var(--leaf)}
 .gal img,.gal video{width:100%;height:100%;object-fit:cover}
 .gal button.ph:hover img{filter:brightness(.88)}
-.chip{position:absolute;border:0;border-radius:9px;background:#fff;color:var(--ink);font-weight:600;font-size:15px;min-height:44px;padding:8px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 1px 8px #0003}
+.chip{position:absolute;border:0;border-radius:9px;background:var(--pill);color:var(--ink);font-weight:600;font-size:15px;min-height:44px;padding:8px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 1px 8px #0003}
 .tourb{left:14px;bottom:14px}
 .allb{right:14px;bottom:14px}
 .count{display:none}
@@ -149,15 +199,15 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .days button{position:relative;border:0;background:none;height:46px;padding:0;font-variant-numeric:tabular-nums;font-weight:500;isolation:isolate}
 .days button::after{content:"";position:absolute;z-index:-1;inset:0;margin:auto;width:min(46px,100%);aspect-ratio:1;border-radius:50%}
 .days button:hover:not([aria-disabled="true"])::after{box-shadow:inset 0 0 0 1.5px var(--ink)}
-.days button[aria-disabled="true"]{color:#7a6c5e;text-decoration:line-through;cursor:not-allowed;font-weight:400}
-.days .mid{background:color-mix(in srgb,var(--unit) 15%,white)}
-.days .a{background:linear-gradient(90deg,transparent 50%,color-mix(in srgb,var(--unit) 15%,white) 50%)}
-.days .z{background:linear-gradient(270deg,transparent 50%,color-mix(in srgb,var(--unit) 15%,white) 50%)}
-.days button.end{color:#fff;text-decoration:none}
+.days button[aria-disabled="true"]{color:var(--off);text-decoration:line-through;cursor:not-allowed;font-weight:400}
+.days .mid{background:color-mix(in srgb,var(--unit) 15%,var(--paper))}
+.days .a{background:linear-gradient(90deg,transparent 50%,color-mix(in srgb,var(--unit) 15%,var(--paper)) 50%)}
+.days .z{background:linear-gradient(270deg,transparent 50%,color-mix(in srgb,var(--unit) 15%,var(--paper)) 50%)}
+.days button.end{color:var(--on-unit);text-decoration:none}
 .days button.end::after{background:var(--unit)}
 .calfoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 20px;margin-top:12px;min-height:46px}
 
-.card{position:sticky;top:98px;margin-top:32px;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 6px 24px #2b231d21;padding:24px}
+.card{position:sticky;top:98px;margin-top:32px;background:var(--pill);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 6px 24px #2b231d21;padding:24px}
 .card > p:first-child{font-size:17px;margin-bottom:18px}
 .card > p:first-child b{font-size:25px;letter-spacing:-.01em}
 .box{border:1px solid var(--edge);border-radius:10px;margin-bottom:16px}
@@ -180,11 +230,34 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .paused{background:var(--wash);border-radius:var(--r);padding:18px 22px;margin-block:22px 0}
 .foot{display:none}
 
-.know{border-top:1px solid var(--line);padding-block:clamp(40px,5vw,64px)}
+.know{position:relative;isolation:isolate;--fade-t:var(--paper);padding-block:clamp(48px,6vw,84px) clamp(70px,8vw,120px)}
 .know h2{margin-bottom:24px}
-.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:28px clamp(24px,4vw,56px)}
-.cols h3{margin-bottom:8px}
-.cols p + p{margin-top:6px}
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(168px,auto);gap:16px}
+.tile{display:flex;flex-direction:column;padding:22px 24px;min-width:0}
+.tile[hidden]{display:none}
+.tile h3{font-size:17px}
+.tile p{color:color-mix(in srgb,var(--soft) 60%,var(--ink));font-size:16px;line-height:1.42}
+.tile p + p{margin-top:4px}
+.tile h3 + p{margin-top:6px}
+.tile > svg.i:first-child{color:var(--unit);width:28px;height:28px;margin-bottom:auto}
+.tile > svg.i:first-child + *{margin-top:16px}
+.tile a{display:inline-flex;align-items:center;min-height:44px;margin-top:auto;font-weight:600;text-underline-offset:4px}
+.w2{grid-column:span 2}.h2r{grid-row:span 2}.w4{grid-column:1/-1}
+.big{display:block;font-size:clamp(34px,3.4vw,46px);font-weight:700;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.tile .big + *{margin-top:10px}
+.score .big{font-size:clamp(76px,9vw,124px)}
+.stars{display:flex;gap:3px;color:var(--timber)}
+.stars svg{width:20px;height:20px;fill:currentColor}
+.score .big + .stars{margin-top:14px}
+.score .stars{width:fit-content;-webkit-mask:linear-gradient(90deg,#000 96%,#0003 96%);mask:linear-gradient(90deg,#000 96%,#0003 96%)}
+.score .stars svg{width:26px;height:26px}
+.score h3{margin-top:18px;font-size:20px}
+.meter{height:8px;flex:none;border-radius:9px;background:color-mix(in srgb,var(--ink) 14%,transparent);margin:16px 0 8px;overflow:hidden}
+.meter i{display:block;height:100%;width:90%;border-radius:inherit;background:var(--timber)}
+blockquote{margin:14px 0 auto;font-size:clamp(20px,2vw,25px);font-weight:600;line-height:1.28;letter-spacing:-.01em;text-wrap:balance}
+blockquote + p{padding-top:12px}
+.asof{margin-top:16px;font-size:14px;color:var(--ink)}
+.asof span{display:inline-block;padding:7px 15px;border-radius:20px}
 .other{padding-bottom:clamp(48px,6vw,80px)}
 .other a{display:flex;align-items:center;gap:20px;border:1px solid var(--line);border-radius:var(--r);padding:12px;color:inherit;text-decoration:none;max-width:560px}
 .other a:hover{background:var(--wash)}
@@ -207,7 +280,7 @@ dialog::backdrop{background:#15100ba6}
 .fields .wide{grid-column:1/-1}
 .fields label{display:block;font-weight:600;margin-bottom:6px}
 .fields label span{font-weight:400;color:var(--soft)}
-.fields input,.fields textarea{width:100%;min-height:52px;border:1px solid var(--edge);border-radius:10px;background:#fff;padding:12px 14px;font-size:17px}
+.fields input,.fields textarea{width:100%;min-height:52px;border:1px solid var(--edge);border-radius:10px;background:var(--pill);padding:12px 14px;font-size:17px}
 .fields textarea{min-height:100px;resize:vertical}
 .fields [aria-invalid="true"]{border:2px solid var(--bad)}
 .trip{border:1px solid var(--line);border-radius:var(--r);padding:16px}
@@ -219,7 +292,7 @@ dialog::backdrop{background:#15100ba6}
 .done{padding:clamp(24px,5vw,48px)}
 .done p{margin:14px 0;font-size:18px}
 .done div{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
-.tick{width:56px;height:56px;border-radius:50%;background:var(--unit);color:#fff;display:grid;place-items:center;margin-bottom:18px}
+.tick{width:56px;height:56px;border-radius:50%;background:var(--unit);color:var(--on-unit);display:grid;place-items:center;margin-bottom:18px}
 #wall{width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--paper);overflow:auto}
 #wall header{position:sticky;top:0;background:var(--paper);display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);z-index:1}
 #wall ul{columns:2;column-gap:10px;max-width:920px;margin:24px auto 60px;padding-inline:20px}
@@ -235,6 +308,13 @@ dialog::backdrop{background:#15100ba6}
 .lb button{flex:none;width:48px;height:48px;border:1px solid #fff8;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center}
 
 @media (max-width:980px){
+  .hero .wrap{grid-template-columns:minmax(0,1fr) minmax(0,46%)}
+  .hcopy{margin-right:-40px}
+  .hcopy .search{grid-template-columns:1fr 1fr auto;border-radius:18px;padding:0}
+  .hcopy .search > span{padding:12px 16px}
+  .hcopy .search > span:nth-child(2){border:0;grid-column:2/4}
+  .hcopy .search > span:nth-child(3){border-top:1px solid var(--line);grid-column:1/3}
+  .hcopy .search > .go{padding:0;margin:7px 10px 7px 0}
   .lgrid{grid-template-columns:minmax(0,1fr) 330px;gap:32px}
   .lgrid .months{grid-template-columns:1fr}
   .lgrid .mon + .mon{display:none}
@@ -252,8 +332,14 @@ dialog::backdrop{background:#15100ba6}
   .search > span:nth-child(3){align-self:stretch}
   .clear{margin-left:0}
   .homes{grid-template-columns:1fr;gap:34px}
-  .where .wrap{grid-template-columns:1fr}
-  .where .wrap > div:first-child{order:2}
+  .hero{padding-top:0}
+  .hero .wrap{grid-template-columns:minmax(0,1fr)}
+  .hero .house{order:-1;margin-inline:-20px;border-radius:0 0 28px 28px}
+  .hcopy{margin:-64px 0 0;padding:24px 20px 18px}
+  .hcopy h1{font-size:30px}
+  .hcopy p{font-size:17px;margin:10px 0 18px}
+  .bento{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(146px,auto);gap:12px}
+  .tile{padding:18px;border-radius:24px}
   .listing .top{display:flex;flex-direction:column}
   .gal{order:-1;margin-inline:-20px}
   .gal ul{display:flex;height:auto;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;border-radius:0;scrollbar-width:none}
@@ -268,7 +354,6 @@ dialog::backdrop{background:#15100ba6}
   .card{position:static;box-shadow:none;margin-block:0 28px}
   .card > .btn,.card > .note{display:none}
   .offer{grid-template-columns:1fr}
-  .cols{grid-template-columns:1fr}
   .has-foot footer.site{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
   .foot{display:flex;position:fixed;z-index:4;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:12px 20px calc(12px + env(safe-area-inset-bottom));justify-content:space-between;align-items:center;gap:14px}
   .foot p{line-height:1.3;min-width:0}
@@ -287,6 +372,7 @@ dialog::backdrop{background:#15100ba6}
   #wall ul{column-gap:6px;padding-inline:6px;margin-top:6px}
   #wall li{margin-bottom:6px}
 }
+@media (max-width:340px){.hcopy .search > span{padding-inline:10px}}
 @media (prefers-reduced-motion:no-preference){.sheet[open]{animation:up .22s ease-out}@keyframes up{from{translate:0 24px;opacity:.4}}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -312,40 +398,60 @@ dialog::backdrop{background:#15100ba6}
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></symbol>
 <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16a3 3 0 0 1 6 0M14 10h4M14 14h4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></symbol>
 <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.500l5 5L19 7"/></symbol>
 </defs></svg>
 <header class="bar"><div class="wrap">
   <a class="mark" href="/book" data-go="">STAY OVER<span>Mikocheni, Dar es Salaam</span></a>
   <nav aria-label="Main"><a href="/book?unit=top" data-go="top">Top<span>&nbsp;unit</span></a><a href="/book?unit=bottom" data-go="bottom">Bottom<span>&nbsp;unit</span></a><a class="k" href="#know">Good to know</a></nav>
+  <button type="button" class="barnight" data-night role="switch" aria-checked="false" aria-label="Night view"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></button>
 </div></header>
 
 <main>
 <div id="home">
-  <section class="wrap intro">
+  <section class="hero"><div class="amb" aria-hidden="true"><i></i><i></i></div><div class="wrap">
+    <div class="hcopy glass">
     <h1 id="h-home" tabindex="-1">Stay in Mikocheni, upstairs or down</h1>
     <p>Two furnished homes in one house in Dar es Salaam. Each has two bedrooms, its own kitchen and room for four guests.</p>
     <button type="button" class="search" data-open="dates" aria-haspopup="dialog"><span><b>Check in</b><span class="soft" id="q-in"></span></span><span><b>Check out</b><span class="soft" id="q-out"></span></span><span><b>Guests</b><span class="soft" id="q-g"></span></span><span class="go"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></span></button>
     <button type="button" class="txt clear" data-act="clear" id="q-clear" hidden>Clear dates</button>
     <div class="paused" data-paused hidden></div>
-  </section>
-  <section class="wrap homes" id="homes" aria-label="The two homes"></section>
-  <section class="where"><div class="wrap">
-    <div class="house">
-      <img src="/book/media/house-1280.webp" srcset="/book/media/house-640.webp 640w, /book/media/house-1280.webp 1280w" sizes="(max-width:760px) 100vw, 480px" width="1280" height="1707" loading="lazy" alt="The house: a two-storey building with a glass-fronted balcony above a brick and marble entrance">
+    <a class="proof" href="#know"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><span>4.8 out of 5 on Airbnb for the bottom unit</span></a>
+    </div>
+    <div class="house" id="scene">
+      <img src="/book/media/house-1280.webp" srcset="/book/media/house-640.webp 640w, /book/media/house-1280.webp 1280w" sizes="(max-width:760px) 100vw, 540px" width="1280" height="1707" fetchpriority="high" alt="The house: a two-storey building with a glass-fronted balcony above a brick and marble entrance">
+      <img class="lay l-dusk" data-n="dusk" alt="">
+      <img class="lay l-door" data-n="night" alt="">
+      <img class="lay l-balc" data-n="night" alt="">
+      <img class="lay l-all" data-n="night" alt="">
+      <div class="sun"></div>
+      <button type="button" class="nightsw glass" data-night role="switch" aria-checked="false"><span>Night view</span><span class="tr" aria-hidden="true"><span class="kn"></span></span></button>
       <a class="floor t" data-u="top" href="/book?unit=top" data-go="top"><b>Top unit<small>With the balcony</small></b></a>
       <a class="floor b" data-u="bottom" href="/book?unit=bottom" data-go="bottom"><b>Bottom unit<small>Ground floor</small></b></a>
     </div>
-    <div><h2>Both homes are in this house</h2><p>It’s in Mikocheni B, Dar es Salaam, with free parking inside the gate. Book one floor, or book each one if you’re a bigger group.</p><p>We send directions when your stay is confirmed.</p></div>
   </div></section>
+  <section class="wrap homes" id="homes" aria-label="The two homes"></section>
 </div>
 
 <div id="listing" class="listing" hidden></div>
 
-<section class="wrap know" id="know"><h2>Good to know</h2><div class="cols">
-  <div><h3>Arriving and leaving</h3><p>Check in after 14:00</p><p>Check out before 10:00</p><p>Bring a passport, national ID or driving licence for check-in.</p></div>
-  <div><h3>Safety</h3><p>There are security cameras outside the house.</p><p>There is no smoke alarm or carbon monoxide alarm.</p></div>
-  <div><h3>Reviews and questions</h3><p>Read what guests wrote on Airbnb about the <a href="https://www.airbnb.com/rooms/1432026351914537914" rel="noopener" target="_blank">top unit</a> and the <a href="https://www.airbnb.com/rooms/1431116376723989927" rel="noopener" target="_blank">bottom unit</a>.</p><p id="wa-row" hidden><a id="wa-link" rel="noopener" target="_blank">Message us on WhatsApp</a></p></div>
-</div></section>
+<!-- Ratings and the quote are copied by hand from the two public Airbnb pages (January 2027). Update them together, and keep the true average. -->
+<section class="know" id="know"><div class="amb" aria-hidden="true"><i></i><i></i></div><div class="wrap"><h2>What guests say, and good to know</h2><div class="bento">
+  <article class="tile glass w2 h2r score"><span class="big">4.8</span><div class="stars" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></div><h3>Bottom unit, out of 5 on Airbnb</h3><div class="meter" aria-hidden="true"><i></i></div><p>9 of 10 reviews gave it 5 stars.</p><a href="https://www.airbnb.com/rooms/1431116376723989927" rel="noopener" target="_blank">Read all 10 reviews</a></article>
+  <article class="tile glass w2"><div class="stars" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></div><blockquote>“I loved my stay here, very clean and comfortable worth every penny paid.”</blockquote><p>Airbnb guest, bottom unit, August 2025</p></article>
+  <article class="tile glass"><span class="big">5 stars</span><p>Top unit, from both of its Airbnb reviews</p><a href="https://www.airbnb.com/rooms/1432026351914537914" rel="noopener" target="_blank">Read them</a></article>
+  <article class="tile glass"><span class="big">4.8</span><p>Bottom unit, for check-in and for matching its description</p></article>
+  <article class="tile glass"><span class="big">14:00</span><p>Check in after</p></article>
+  <article class="tile glass"><span class="big">10:00</span><p>Check out before</p></article>
+  <article class="tile glass w2"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><h3>Both homes are in this house</h3><p>It’s in Mikocheni B, Dar es Salaam. Book one floor, or book each one if you’re a bigger group. We send directions when your stay is confirmed.</p></article>
+  <article class="tile glass"><svg class="i" aria-hidden="true"><use href="#i-id"/></svg><h3>Bring ID</h3><p>A passport, national ID or driving licence for check-in.</p></article>
+  <article class="tile glass"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><h3>Free parking</h3><p>Inside the gate.</p></article>
+  <article class="tile glass w2"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg><h3>Safety</h3><p>There are security cameras outside the house.</p><p>There is no smoke alarm or carbon monoxide alarm.</p></article>
+  <article class="tile glass w4" id="wa-row" hidden><h3>Questions?</h3><a id="wa-link" rel="noopener" target="_blank">Message us on WhatsApp</a></article>
+</div><p class="asof"><span class="glass">Airbnb ratings as of January 2027</span></p></div></section>
 </main>
 <footer class="site"><div class="wrap">Stay Over, Mikocheni B, Dar es Salaam</div></footer>
 <div class="foot" id="foot" hidden><p id="f-txt"></p><button type="button" class="btn" data-act="reserve" id="f-btn"></button></div>
@@ -410,6 +516,38 @@ let today = iso(new Date(Date.now() + 3*36e5)), month = today.slice(0,7); // Dar
 let blocked = {top:new Set(), bottom:new Set()};
 const src = (u, k, w) => `/book/media/${u}-${k}-${w}.webp`;
 const img = (u, i, sizes, lazy = true) => { const [k, alt] = UNITS[u].pics[i]; return `<img src="${src(u,k,640)}" srcset="${src(u,k,640)} 640w, ${src(u,k,1280)} 1280w" sizes="${sizes}"${lazy ? ' loading="lazy"' : ""} alt="${esc(alt)}">`; };
+
+/* ---------- day and night ---------- */
+const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion:reduce)"), isNight = () => root.dataset.theme === "dark";
+let nightPics = null, playing = [], shiftEnd = 0, nightWanted = isNight();
+// the night photos load only when they may be needed: on the first touch of the switch, or once the page is quiet
+const loadNight = () => nightPics ||= Promise.all($$("#scene .lay").map(x => { const f = "/book/media/house-" + x.dataset.n; x.sizes = "(max-width:760px) 100vw, 540px"; x.srcset = `${f}-640.webp 640w, ${f}-1280.webp 1280w`; x.src = f + "-1280.webp"; return x.decode().catch(() => {}); }));
+function markNight(){ $$("[data-night]").forEach(b => b.setAttribute("aria-checked", nightWanted)); $('meta[name="theme-color"]').content = isNight() ? "#17130f" : "#fcf9f4"; }
+async function setNight(on){
+  nightWanted = on; markNight(); // the switch moves at once, even while the night photos are still loading
+  if (!unit) await Promise.race([loadNight(), new Promise(r => setTimeout(r, 2500))]);
+  if (on !== nightWanted || on === isNight()) return; // tapped again while waiting
+  playing.forEach(a => a.cancel()); playing = []; clearTimeout(shiftEnd);
+  if (!calm.matches){ root.classList.add("shift"); void root.offsetWidth; shiftEnd = setTimeout(() => root.classList.remove("shift"), 2600); }
+  root.dataset.theme = on ? "dark" : "light"; markNight();
+  try { localStorage.setItem("night", on ? "1" : "0"); } catch (e){ /* private mode: just not remembered */ }
+  if (calm.matches || unit) return;
+  const play = (s, frames, duration, delay = 0, easing = "ease-in-out") => playing.push($("#scene " + s).animate(frames, {duration, delay, easing, fill:"backwards"}));
+  const lamp = [{opacity:0}, {opacity:.55, offset:.08}, {opacity:.12, offset:.16}, {opacity:.75, offset:.27}, {opacity:.4, offset:.36}, {opacity:1, offset:.55}, {opacity:1}];
+  if (on){ // the sun goes down, then the lamps come on: front door, balcony, the rest of the house
+    play(".sun", [{opacity:0}, {opacity:.85, offset:.45}, {opacity:0}], 2400);
+    play(".l-dusk", [{opacity:0}, {opacity:1}], 2200, 150);
+    play(".l-door", lamp, 1900, 1900, "linear"); play(".l-balc", lamp, 1500, 2300, "linear");
+    play(".l-all", [{opacity:0}, {opacity:1}], 900, 2800);
+  } else { // lamps off, then sunrise
+    play(".l-all", [{opacity:1}, {opacity:.35, offset:.4}, {opacity:.5, offset:.55}, {opacity:0}], 450, 0, "linear");
+    play(".l-dusk", [{opacity:1}, {opacity:0}], 2000, 350);
+    play(".sun", [{opacity:0}, {opacity:.6, offset:.5}, {opacity:0}], 2100, 350);
+  }
+}
+$$("[data-night]").forEach(b => { b.addEventListener("click", () => setNight(!nightWanted)); b.addEventListener("pointerenter", () => { if (!unit) loadNight(); }); });
+markNight();
+if (isNight()) loadNight(); else addEventListener("load", () => setTimeout(() => { if (!unit && !navigator.connection?.saveData) loadNight(); }, 2500));
 
 /* ---------- the two homes ---------- */
 $("#homes").innerHTML = BOTH.map(u => { const x = UNITS[u]; return `<article class="home" data-u="${u}" id="h-${u}">
