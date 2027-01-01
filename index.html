@@ -719,9 +719,11 @@ function vToday(){
       ${b && b.air ? (b.air === "stay" && S.canWrite ? `<button type="button" class="pl-btn" data-air-add="${b.airId}">Add details</button>` : "") : b ? `<button type="button" class="pl-btn" data-edit-booking="${esc(b.id)}">Open stay</button>` : S.canWrite ? `<button type="button" class="pl-btn" data-new-at="${k}|${today}">Book</button>` : ""}</div></article>`;
   };
   const reqs = REQ()?.ready ? newReqs().sort((a,b) => a.created_at.localeCompare(b.created_at)) : [];
+  // Airbnb pays about a day after check-in: stays that have begun and still have no amount, however old
+  const owed = S.canWrite ? all.filter(b => b.source === "airbnb" && b.checkIn < today && !+b.amount) : [];
   // records to finish, last 30 days
   const from = addDays(today, -30);
-  const gaps = all.filter(b => b.checkIn <= today && b.checkOut >= from).reverse().map(b => [b, [!hasId(b) && "guest ID", !+b.amount && "payment", b.checkOut <= today && usageOf(b) == null && "meter readings"].filter(Boolean)]).filter(x => x[1].length);
+  const gaps = all.filter(b => b.checkIn <= today && b.checkOut >= from).reverse().map(b => [b, [!hasId(b) && "guest ID", !+b.amount && !owed.includes(b) && "payment", b.checkOut <= today && usageOf(b) == null && "meter readings"].filter(Boolean)]).filter(x => x[1].length);
   const list = a => a.length < 2 ? a.join("") : a.slice(0,-1).join(", ") + " and " + a[a.length-1];
   const pend = seesMoney() && S.canWrite ? recStatus(todayYM).filter(x => !x.posted) : [];
   const todo = (pend.length ? [`<li><div><b>Recurring costs for ${ymLabel(todayYM)}</b><div class="small muted">${pend.length} not entered yet</div></div><button type="button" class="pl-btn" data-act="post-rec">Enter ${tsh(pend.reduce((a,x) => a + (+x.r.amount || 0), 0))}</button></li>`] : [])
@@ -737,6 +739,8 @@ function vToday(){
       <button type="submit" class="btn primary">Fill in the form</button></form>` : ""}
     ${reqs.length ? `<section class="sec" aria-label="Booking requests"><h2>${reqs.length} ${reqs.length === 1 ? "request" : "requests"} from the website</h2><ul class="pl-list bk-grid">${reqs.map(reqCard).join("")}</ul></section>` : ""}
     ${vAirbnb()}
+    ${owed.length ? `<section class="sec" aria-label="Airbnb money to enter"><div><h2>Airbnb money to enter</h2><p class="small muted" style="margin:4px 0 0">When the money reaches your account, type what you received, after Airbnb’s fee.</p></div>
+      <ul class="todo">${owed.map(b => `<li><div><b>${esc(b.guest || "Guest")}</b><div class="small muted">${UNITS[b.unit] || ""}, ${dLabel(b.checkIn)} to ${dLabel(b.checkOut)}. No amount yet.</div></div><button type="button" class="pl-btn" data-edit-booking="${esc(b.id)}" data-first-field="amount" aria-label="Enter amount for ${esc(b.guest || "Guest")}">Enter amount</button></li>`).join("")}</ul></section>` : ""}
     <section class="homes" aria-label="Homes tonight">${home("bottom")}${home("top")}</section>
     <section class="sec" aria-label="Stays"><h2>Stays</h2><div class="pl-chips" role="group" aria-label="Which stays">${tabs.map(([k,l,a]) => `<button type="button" class="pl-chip pick" data-today-tab="${k}" aria-pressed="${k === cur[0]}">${l} (${a.length})</button>`).join("")}</div>
       ${cur[2].length ? `<ul class="pl-list bk-grid">${cur[2].slice(0,12).map(b => b.air ? airCard(b) : bkCard(b)).join("")}</ul>` : `<div class="empty">${none}</div>`}</section>
@@ -2051,7 +2055,7 @@ document.addEventListener("click", async ev => {
   if (d.teamUser) return teamUserSheet(d.teamUser);
   if (d.tact) return teamAction(el);
   if (d.newAt){ const [unit, date] = d.newAt.split("|"); return bookingForm(null, {unit, checkIn: date}); }
-  if (d.editBooking) return bookingForm(d.editBooking);
+  if (d.editBooking){ bookingForm(d.editBooking); if (d.firstField) $("#" + d.firstField)?.setAttribute("data-first", ""); return; }
   if (d.editTx) return txForm(d.editTx);
   if (d.editRec) return recForm(d.editRec);
   switch (d.act){
